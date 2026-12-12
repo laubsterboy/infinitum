@@ -1,0 +1,206 @@
+# Reusable WordPress theme/plugin release.
+# Copy this file to another project and edit the env block below.
+# Do not hard-code the slug in the steps.
+
+name: Release
+
+on:
+  push:
+    tags:
+      # GitHub filter patterns, not regular expressions. "+" is "one or more
+      # of the preceding character class", and "*" is "anything except /".
+      # v*.*.* matches v1.10.0. The unprefixed pattern also matches
+      # pre-release tags such as 1.10.0-rc.1 and 0.0.1-alpha-1.
+      - "v*.*.*"
+      - "[0-9]+.[0-9]+.[0-9]+*"
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "SemVer to stamp (leading v optional). Builds artifacts only."
+        required: true
+        type: string
+
+# contents stays read on the build job, so that job cannot create a Release.
+# actions: write is the extra scope upload-artifact needs. The publish job
+# is skipped unless PUBLISH_GITHUB_RELEASE is "true", and even then it
+# refuses to run when the repository is public.
+permissions:
+  contents: read
+
+env:
+  # --- config -------------------------------------------------------------
+  SLUG: infinitum
+  DEV_VERSION_PLACEHOLDER: 0.0.0infinitum
+  # Paid theme in a public repository. "false" keeps the zip off the
+  # GitHub Release page. A private repository can set this to "true".
+  # The publish job still refuses when the repository is public.
+  PUBLISH_GITHUB_RELEASE: "false"
+  # ------------------------------------------------------------------------
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  release:
+    name: Build release
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      actions: write
+    outputs:
+      version: ${{ steps.build.outputs.version }}
+      artifact: ${{ steps.build.outputs.artifact }}
+      publish: ${{ steps.publish.outputs.enabled }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+        with:
+          # Full history is required for the git bundle backup.
+          fetch-depth: 0
+
+      # PHPCS has pre-existing WordPress-Core violations, so it is not a
+      # release gate. This workflow checks PHP syntax without Composer.
+      - name: PHP syntax check
+        run: |
+          set -euo pipefail
+          php -r 'if (PHP_VERSION_ID < 80100) { fwrite(STDERR, "PHP 8.1 or newer is required.\n"); exit(1); }'
+          status=0
+          found=0
+          while IFS= read -r -d '' file; do
+            found=$((found + 1))
+            if ! php -l "$file" >/dev/null; then
+              php -l "$file" || true
+              status=1
+            fi
+          done < <(find . \( -path './vendor' -o -path './node_modules' -o -path './build' -o -path './dist' \) -prune -o -name '*.php' -print0)
+          if [ "$found" -eq 0 ]; then
+            echo "No PHP files to lint."
+            exit 0
+          fi
+          echo "PHP syntax check passed (${found} files)."
+          exit "$status"
+
+      - name: Build release archive
+        id: build
+        env:
+          INPUT_VERSION: ${{ github.event_name == 'workflow_dispatch' && inputs.version || github.ref_name }}
+        run: |
+          set -euo pipefail
+          bin/build-release.sh \
+            --slug "$SLUG" \
+            --version "$INPUT_VERSION" \
+            --dev-version "$DEV_VERSION_PLACEHOLDER"
+
+      - name: Create full-history Git bundle
+        env:
+          RELEASE_VERSION: ${{ steps.build.outputs.version }}
+        run: |
+          set -euo pipefail
+          bundle="dist/${SLUG}-${RELEASE_VERSION}.bundle"
+          rm -f "$bundle"
+          git bundle create "$bundle" --all
+          verify="$(git bundle verify "$bundle" 2>&1)"
+          printf '%s\n' "$verify"
+          printf '%s\n' "$verify" | grep -q "complete history"
+
+      - name: Upload release artifacts
+        uses: actions/upload-artifact@v7
+        with:
+          name: ${{ steps.build.outputs.artifact }}
+          path: dist/
+          retention-days: 90
+          if-no-files-found: error
+
+      - name: Decide whether to publish a GitHub Release
+        id: publish
+        run: |
+          set -euo pipefail
+          enabled=false
+          if [ "$PUBLISH_GITHUB_RELEASE" = "true" ] && [ "$GITHUB_EVENT_NAME" = "push" ] && [ "$GITHUB_REF_TYPE" = "tag" ]; then
+            enabled=true
+          fi
+          echo "enabled=${enabled}" >> "$GITHUB_OUTPUT"
+          echo "GitHub Release publish: ${enabled}"
+
+  publish:
+    name: Publish GitHub Release
+    needs: release
+    if: needs.release.outputs.publish == 'true'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      actions: read
+    steps:
+      - name: Download release artifacts
+        uses: actions/download-artifact@v8
+        with:
+          name: ${{ needs.release.outputs.artifact }}
+          path: dist
+
+      - name: Publish to a private repository
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_VERSION: ${{ needs.release.outputs.version }}
+        run: |
+          set -euo pipefail
+          visibility="$(gh repo view "$GITHUB_REPOSITORY" --json visibility --jq .visibility)"
+          case "$visibility" in
+            PRIVATE|INTERNAL) ;;
+            *)
+              echo "::error::Refusing to publish ${SLUG} ${RELEASE_VERSION}. ${GITHUB_REPOSITORY} is ${visibility}. Keep PUBLISH_GITHUB_RELEASE set to \"false\" so the paid zip is not attached to a public GitHub Release."
+              exit 1
+              ;;
+          esac
+
+          assets=()
+          add_asset() {
+            local name="$1"
+            local found=""
+            local count=0
+            local path
+            while IFS= read -r path; do
+              count=$((count + 1))
+              found="$path"
+            done < <(find dist -type f -name "$name" | sort)
+            if [ "$count" -ne 1 ]; then
+              echo "Expected one ${name} in the downloaded artifact, found ${count}." >&2
+              exit 1
+            fi
+            assets+=("$found")
+          }
+
+          add_asset "${SLUG}-${RELEASE_VERSION}.zip"
+          add_asset "${SLUG}-${RELEASE_VERSION}.zip.sha256"
+
+          readme=""
+          readme_count=0
+          while IFS= read -r path; do
+            readme_count=$((readme_count + 1))
+            readme="$path"
+          done < <(find dist -type f -name "${SLUG}-${RELEASE_VERSION}-readme.txt" | sort)
+          if [ "$readme_count" -gt 1 ]; then
+            echo "Multiple readme files in the artifact." >&2
+            exit 1
+          fi
+          if [ "$readme_count" -eq 1 ]; then
+            assets+=("$readme")
+          fi
+
+          # The git bundle stays in the Actions artifact for the local Proton
+          # sync. It is not attached to the GitHub Release.
+          if gh release view "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            gh release upload "$GITHUB_REF_NAME" "${assets[@]}" --clobber --repo "$GITHUB_REPOSITORY"
+          elif [ -n "$readme" ]; then
+            gh release create "$GITHUB_REF_NAME" "${assets[@]}" \
+              --repo "$GITHUB_REPOSITORY" \
+              --title "${SLUG} ${RELEASE_VERSION}" \
+              --notes-file "$readme" \
+              --verify-tag
+          else
+            gh release create "$GITHUB_REF_NAME" "${assets[@]}" \
+              --repo "$GITHUB_REPOSITORY" \
+              --title "${SLUG} ${RELEASE_VERSION}" \
+              --notes "Release ${SLUG} ${RELEASE_VERSION}." \
+              --verify-tag
+          fi

@@ -1,0 +1,41 @@
+# rsync --exclude-from list for bin/build-release.sh.
+# A leading "/" anchors to the project root. A pattern with no "/" matches
+# that file name in any directory. Blank lines and lines starting with "#"
+# are ignored. This is rsync exclude syntax, not a gitignore.
+#
+# /vendor/ is safe to exclude here. composer.json "require" is only PHP,
+# composer.lock "packages" is empty, and require-dev is PHPCS tooling
+# (dealerdirect/phpcodesniffer-composer-installer and wptrt/wpthemereview).
+# Nothing in vendor/ is loaded by the theme at runtime. If you copy this
+# file to a plugin that ships production Composer packages, delete /vendor/.
+
+# Legacy Phing exclusions
+/.vscode/
+/vendor/
+/.dev.txt
+/.editorconfig
+/.gitattributes
+/.gitignore
+/.phpcs.xml.dist
+/composer.json
+/composer.lock
+
+# Version control, CI, tests, and release tooling
+/.git/
+/.github/
+/.distignore
+/bin/
+/build/
+/dist/
+/docs/
+/tests/
+/node_modules/
+phpunit.xml*
+package*.json
+/readme.md
+/README.md
+*.log
+.DS_Store
+Thumbs.db
+.phpcs.cache
+.phpunit.cache
