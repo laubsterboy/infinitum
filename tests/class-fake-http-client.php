@@ -5,9 +5,9 @@
  * @package Infinitum
  */
 
-namespace infinitum\inc\updater\tests;
+namespace ProductManager\ClientUpdater\Tests;
 
-use infinitum\inc\updater\Http_Client;
+use ProductManager\ClientUpdater\V1\Http_Client;
 
 /**
  * Records JSON posts and returns a scripted response.

@@ -5,7 +5,7 @@
  * @package Infinitum
  */
 
-namespace infinitum\inc\updater\tests;
+namespace ProductManager\ClientUpdater\Tests;
 
 /**
  * Covers native hostname filters, WordPress.org request stripping, and fresh downloads.
@@ -293,7 +293,7 @@ class WordPress_Core_Integration_Test extends Updater_Test_Case {
 		);
 
 		$this->assertInstanceOf( \WP_Error::class, $result );
-		$this->assertSame( 'infinitum_updater_download_unavailable', $result->get_error_code() );
+		$this->assertSame( 'product_manager_updater_download_unavailable', $result->get_error_code() );
 		$this->assertSame( array(), $GLOBALS['infinitum_test_downloads'] );
 	}
 }

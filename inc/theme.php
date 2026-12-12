@@ -94,7 +94,7 @@ class Theme {
 	 * Product Manager client updater.
 	 *
 	 * @since 1.10.0
-	 * @var \infinitum\inc\updater\Updater|null
+	 * @var \ProductManager\ClientUpdater\V1\Updater|null
 	 */
 	protected $updater = null;
 
@@ -907,7 +907,13 @@ class Theme {
 	 * @return void
 	 */
 	protected function set_updater_config(): void {
-		$this->updater = \infinitum\inc\updater\Theme_Integration::boot();
+		$config = require $this->dir . 'inc/updater/config.php';
+		if ( ! is_array( $config ) ) {
+			return;
+		}
+
+		$this->updater = new \ProductManager\ClientUpdater\V1\Updater( $config );
+		$this->updater->register();
 	}
 
 

@@ -2,13 +2,17 @@
 /**
  * WordPress HTTP API transport.
  *
- * @package Infinitum
+ * @package ProductManagerClientUpdater
  * @since   1.10.0
  */
 
-namespace infinitum\inc\updater;
+namespace ProductManager\ClientUpdater\V1;
 
-defined( 'ABSPATH' ) || defined( 'INFINITUM_UPDATER_TESTING' ) || exit;
+defined( 'ABSPATH' ) || defined( 'PRODUCT_MANAGER_CLIENT_UPDATER_TESTING' ) || exit;
+
+if ( class_exists( __NAMESPACE__ . '\\WordPress_Http_Client', false ) ) {
+	return;
+}
 
 /**
  * Sends update checks with wp_remote_post().

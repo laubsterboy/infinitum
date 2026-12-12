@@ -121,46 +121,62 @@ The cache is cleared when:
 | `timeout` | no | `5` | Seconds for the check request. Capped at 15. |
 | `download_timeout` | no | `60` | Seconds for a package download. |
 | `verify_sha256` | no | `true` | Verify `package_sha256` when the server sends one. |
+| `allow_insecure_urls` | no | `false` | Boolean or callable. Plain HTTP for local development only. |
+| `text_domain` | no | `default` | Text domain for the few updater error strings. |
+| `hook_prefix` | no | empty | When set, core calls `{hook_prefix}_allow_insecure_urls`. |
 
-## Use it in another plugin
+## Drop the updater into another plugin or theme
 
-Keep a reference to the object. WordPress stores the hook callbacks on it.
+Copy `inc/updater` unchanged, except `config.php`. That file is the only one that names the product, its constants, and its filters. The class files use `ProductManager\ClientUpdater\V1` and do not mention Infinitum.
+
+`bootstrap.php` loads each class and interface once. Every file also returns immediately when its type is already defined, so a second theme or plugin requiring its own copy cannot raise `Cannot redeclare`. Each copy still reads its own `config.php` and keeps its own `Updater` instance.
 
 ```php
 add_action( 'init', function () {
-	if ( ! class_exists( \infinitum\inc\updater\Updater::class, false ) ) {
-		require_once __DIR__ . '/inc/updater/bootstrap.php';
-	}
+	require_once __DIR__ . '/inc/updater/bootstrap.php';
 
-	$updater = new \infinitum\inc\updater\Updater(
-		array(
-			'type'        => 'plugin',
-			'slug'        => 'my-plugin',
-			'basename'    => 'my-plugin/my-plugin.php',
-			'version'     => '1.0.0',
-			'server_url'  => defined( 'MY_PLUGIN_UPDATE_SERVER_URL' ) ? MY_PLUGIN_UPDATE_SERVER_URL : '',
-			'license_key' => function () {
-				return (string) get_option( 'my_plugin_license_key', '' );
-			},
-		)
-	);
+	$config = require __DIR__ . '/inc/updater/config.php';
+	$updater = new \ProductManager\ClientUpdater\V1\Updater( $config );
 	$updater->register();
 
-	// The instance has to live for the rest of the request.
+	// WordPress stores the hook callbacks on this object.
 	$GLOBALS['my_plugin_updater'] = $updater;
 } );
 ```
 
-Themes use the same array with `'type' => 'theme'` and no `basename`. Plugin details in the WordPress "View details" modal come from the `plugins_api` hook.
+A plugin `config.php` returns the same shape of array. Put the plugin's own constant and filter names here, not in the class files:
 
-When you copy this folder into a project that can be active beside Infinitum, search-and-replace before shipping a second copy:
+```php
+<?php
+$server_url = defined( 'MY_PLUGIN_UPDATE_SERVER_URL' ) ? MY_PLUGIN_UPDATE_SERVER_URL : '';
+if ( function_exists( 'apply_filters' ) ) {
+	$server_url = apply_filters( 'my_plugin_update_server_url', $server_url );
+}
 
-- namespace `infinitum\inc\updater`
-- text domain `infinitum` on the few updater error strings
-- constants `INFINITUM_UPDATE_SERVER_URL`, `INFINITUM_UPDATE_LICENSE_KEY`, and `INFINITUM_UPDATER_ALLOW_INSECURE_URLS`
-- filters `infinitum_update_server_url`, `infinitum_update_license_key`, and `infinitum_updater_allow_insecure_urls`
+return array(
+	'type'                => 'plugin',
+	'slug'                => 'my-plugin',
+	'basename'            => 'my-plugin/my-plugin.php',
+	'version'             => '1.0.0',
+	'server_url'          => is_string( $server_url ) ? trim( $server_url ) : '',
+	'license_key'         => static function () {
+		return (string) get_option( 'my_plugin_license_key', '' );
+	},
+	'allow_insecure_urls' => false,
+	'text_domain'         => 'my-plugin',
+	'hook_prefix'         => 'my_plugin_updater',
+	'verify_sha256'       => true,
+);
+```
 
-`bootstrap.php` loads the classes only if `Updater` is not already defined. Two identical copies can share one class. Two edited copies cannot. A later Composer package should be the single copy.
+Add `Update URI: https://store.example.com/` to the plugin header, using the same host as `server_url`.
+
+Several copies may be active together. They share the class definitions and nothing else:
+
+- Cache keys include type, slug, and plugin basename, so one product cannot read another's transients even when they use the same store.
+- `update_themes_{hostname}` and `update_plugins_{hostname}` can have one callback per product. Each callback returns data only for its own stylesheet or basename, including when every product uses the same store host.
+- `http_request_args`, `upgrader_pre_download`, and `plugins_api` are registered per instance and ignore every other product.
+- There is no shared mutable static or global updater state. The instance has to stay in memory for the request, which is why the example keeps `$GLOBALS['my_plugin_updater']`.
 
 ## Develop
 

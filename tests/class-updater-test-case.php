@@ -5,10 +5,10 @@
  * @package Infinitum
  */
 
-namespace infinitum\inc\updater\tests;
+namespace ProductManager\ClientUpdater\Tests;
 
-use infinitum\inc\updater\Update_Client;
-use infinitum\inc\updater\Updater;
+use ProductManager\ClientUpdater\V1\Update_Client;
+use ProductManager\ClientUpdater\V1\Updater;
 use PHPUnit\Framework\TestCase;
 
 /**
@@ -154,7 +154,7 @@ abstract class Updater_Test_Case extends TestCase {
 		$cache          = new Memory_Update_Cache();
 		$http->response = $response;
 
-		return array( new Update_Client( \infinitum\inc\updater\Config::from_array( $config ), $http, $cache ), $http, $cache );
+		return array( new Update_Client( \ProductManager\ClientUpdater\V1\Config::from_array( $config ), $http, $cache ), $http, $cache );
 	}
 
 	/**

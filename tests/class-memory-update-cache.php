@@ -5,9 +5,9 @@
  * @package Infinitum
  */
 
-namespace infinitum\inc\updater\tests;
+namespace ProductManager\ClientUpdater\Tests;
 
-use infinitum\inc\updater\Update_Cache;
+use ProductManager\ClientUpdater\V1\Update_Cache;
 
 /**
  * Stores cache values on the instance.

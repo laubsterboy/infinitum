@@ -5,7 +5,7 @@
  * @package Infinitum
  */
 
-define( 'INFINITUM_UPDATER_TESTING', true );
+define( 'PRODUCT_MANAGER_CLIENT_UPDATER_TESTING', true );
 
 require_once __DIR__ . '/stubs.php';
 require_once dirname( __DIR__ ) . '/inc/updater/bootstrap.php';

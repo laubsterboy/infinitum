@@ -2,13 +2,17 @@
 /**
  * Site-transient cache for update checks.
  *
- * @package Infinitum
+ * @package ProductManagerClientUpdater
  * @since   1.10.0
  */
 
-namespace infinitum\inc\updater;
+namespace ProductManager\ClientUpdater\V1;
 
-defined( 'ABSPATH' ) || defined( 'INFINITUM_UPDATER_TESTING' ) || exit;
+defined( 'ABSPATH' ) || defined( 'PRODUCT_MANAGER_CLIENT_UPDATER_TESTING' ) || exit;
+
+if ( class_exists( __NAMESPACE__ . '\\WordPress_Update_Cache', false ) ) {
+	return;
+}
 
 /**
  * Stores updater cache entries as WordPress site transients.
@@ -68,6 +72,6 @@ class WordPress_Update_Cache implements Update_Cache {
 	private function transient_key( $key ) {
 		$key = is_string( $key ) ? $key : '';
 
-		return 'inf_upd_' . md5( $key );
+		return 'pm_cu_v1_' . md5( $key );
 	}
 }

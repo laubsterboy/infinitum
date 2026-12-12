@@ -1,23 +1,24 @@
 <?php
 /**
- * Loads the reusable Product Manager client updater.
+ * Loads the Product Manager client updater classes once.
  *
- * Copy this directory into another theme or plugin and require this file.
- * If two copies are active, the first one to define the classes is used.
+ * Copy this directory into another theme or plugin without editing the class
+ * files. Require this file, then read that copy's config.php and construct
+ * Updater with the returned array. A second copy on the same site skips these
+ * class definitions and uses its own config.php.
  *
- * @package Infinitum
+ * @package ProductManagerClientUpdater
  * @since   1.10.0
  */
 
-defined( 'ABSPATH' ) || defined( 'INFINITUM_UPDATER_TESTING' ) || exit;
+defined( 'ABSPATH' ) || defined( 'PRODUCT_MANAGER_CLIENT_UPDATER_TESTING' ) || exit;
 
-if ( ! class_exists( '\infinitum\inc\updater\Updater', false ) ) {
-	require_once __DIR__ . '/config.php';
+if ( ! class_exists( '\ProductManager\ClientUpdater\V1\Updater', false ) ) {
+	require_once __DIR__ . '/configuration.php';
 	require_once __DIR__ . '/http-client.php';
 	require_once __DIR__ . '/wordpress-http-client.php';
 	require_once __DIR__ . '/update-cache.php';
 	require_once __DIR__ . '/wordpress-update-cache.php';
 	require_once __DIR__ . '/update-client.php';
 	require_once __DIR__ . '/updater.php';
-	require_once __DIR__ . '/theme-integration.php';
 }

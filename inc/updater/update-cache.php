@@ -2,13 +2,17 @@
 /**
  * Cache contract for update-check results.
  *
- * @package Infinitum
+ * @package ProductManagerClientUpdater
  * @since   1.10.0
  */
 
-namespace infinitum\inc\updater;
+namespace ProductManager\ClientUpdater\V1;
 
-defined( 'ABSPATH' ) || defined( 'INFINITUM_UPDATER_TESTING' ) || exit;
+defined( 'ABSPATH' ) || defined( 'PRODUCT_MANAGER_CLIENT_UPDATER_TESTING' ) || exit;
+
+if ( interface_exists( __NAMESPACE__ . '\\Update_Cache', false ) ) {
+	return;
+}
 
 /**
  * Small key-value cache used for update responses and error backoff.

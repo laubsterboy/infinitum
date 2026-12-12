@@ -5,11 +5,11 @@
  * @package Infinitum
  */
 
-namespace infinitum\inc\updater\tests;
+namespace ProductManager\ClientUpdater\Tests;
 
-use infinitum\inc\updater\Config;
-use infinitum\inc\updater\WordPress_Http_Client;
-use infinitum\inc\updater\WordPress_Update_Cache;
+use ProductManager\ClientUpdater\V1\Config;
+use ProductManager\ClientUpdater\V1\WordPress_Http_Client;
+use ProductManager\ClientUpdater\V1\WordPress_Update_Cache;
 
 /**
  * Covers the Product Manager request, cache, and URL rules.
@@ -80,7 +80,7 @@ class Update_Client_Test extends Updater_Test_Case {
 		list( $client, $http ) = $this->client(
 			$this->theme_config(
 				array(
-					'license_key' => 'infinitum_updater_test_must_not_run',
+					'license_key' => 'product_manager_updater_test_must_not_run',
 				)
 			),
 			array(
@@ -91,7 +91,7 @@ class Update_Client_Test extends Updater_Test_Case {
 
 		$client->check( $this->environment() );
 
-		$this->assertSame( 'infinitum_updater_test_must_not_run', $http->requests[0]['payload']['license_key'] );
+		$this->assertSame( 'product_manager_updater_test_must_not_run', $http->requests[0]['payload']['license_key'] );
 	}
 
 	/**

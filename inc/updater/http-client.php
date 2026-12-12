@@ -2,13 +2,17 @@
 /**
  * HTTP transport for the Product Manager update check.
  *
- * @package Infinitum
+ * @package ProductManagerClientUpdater
  * @since   1.10.0
  */
 
-namespace infinitum\inc\updater;
+namespace ProductManager\ClientUpdater\V1;
 
-defined( 'ABSPATH' ) || defined( 'INFINITUM_UPDATER_TESTING' ) || exit;
+defined( 'ABSPATH' ) || defined( 'PRODUCT_MANAGER_CLIENT_UPDATER_TESTING' ) || exit;
+
+if ( interface_exists( __NAMESPACE__ . '\\Http_Client', false ) ) {
+	return;
+}
 
 /**
  * POSTs a JSON body and returns the status code plus the raw body.

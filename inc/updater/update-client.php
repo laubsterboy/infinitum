@@ -2,13 +2,17 @@
 /**
  * Product Manager update-check client.
  *
- * @package Infinitum
+ * @package ProductManagerClientUpdater
  * @since   1.10.0
  */
 
-namespace infinitum\inc\updater;
+namespace ProductManager\ClientUpdater\V1;
 
-defined( 'ABSPATH' ) || defined( 'INFINITUM_UPDATER_TESTING' ) || exit;
+defined( 'ABSPATH' ) || defined( 'PRODUCT_MANAGER_CLIENT_UPDATER_TESTING' ) || exit;
+
+if ( class_exists( __NAMESPACE__ . '\\Update_Client', false ) ) {
+	return;
+}
 
 /**
  * Calls POST {server}/updates/check and normalizes the JSON response.
@@ -835,8 +839,7 @@ class Update_Client {
 		$material = implode(
 			'|',
 			array(
-				$this->config->type(),
-				$this->config->slug(),
+				$this->config->scope(),
 				$this->config->version(),
 				$this->config->server_url(),
 				hash( 'sha256', $license ),
@@ -858,7 +861,7 @@ class Update_Client {
 	 * @return string
 	 */
 	private function package_cache_key( $url ) {
-		return 'pkg_' . hash( 'sha256', $this->config->type() . '|' . $this->config->slug() . '|' . $url );
+		return 'pkg_' . hash( 'sha256', $this->config->scope() . '|' . $url );
 	}
 
 	/**
@@ -869,7 +872,7 @@ class Update_Client {
 	 * @return string
 	 */
 	private function issued_key() {
-		return 'issued_' . hash( 'sha256', $this->config->type() . '|' . $this->config->slug() );
+		return 'issued_' . hash( 'sha256', $this->config->scope() );
 	}
 
 	/**
@@ -880,7 +883,7 @@ class Update_Client {
 	 * @return string
 	 */
 	private function pointer_key() {
-		return 'ptr_' . hash( 'sha256', $this->config->type() . '|' . $this->config->slug() );
+		return 'ptr_' . hash( 'sha256', $this->config->scope() );
 	}
 
 	/**

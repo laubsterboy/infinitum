@@ -5,7 +5,7 @@
  * @package Infinitum
  */
 
-namespace infinitum\inc\updater\tests;
+namespace ProductManager\ClientUpdater\Tests;
 
 /**
  * Covers theme updates, plugin details, and package verification.
@@ -179,7 +179,7 @@ class Updater_Hooks_Test extends Updater_Test_Case {
 		$info            = $updater->filter_plugins_api( false, 'plugin_information', (object) array( 'slug' => 'my-plugin' ) );
 
 		$this->assertInstanceOf( \WP_Error::class, $info );
-		$this->assertSame( 'infinitum_updater_unavailable', $info->get_error_code() );
+		$this->assertSame( 'product_manager_updater_unavailable', $info->get_error_code() );
 	}
 
 	/**
@@ -234,7 +234,7 @@ class Updater_Hooks_Test extends Updater_Test_Case {
 		);
 
 		$this->assertInstanceOf( \WP_Error::class, $error );
-		$this->assertSame( 'infinitum_updater_checksum_mismatch', $error->get_error_code() );
+		$this->assertSame( 'product_manager_updater_checksum_mismatch', $error->get_error_code() );
 		$this->assertContains( $tampered, $GLOBALS['infinitum_test_deleted_files'] );
 		$this->assertFileDoesNotExist( $tampered );
 
@@ -321,7 +321,7 @@ class Updater_Hooks_Test extends Updater_Test_Case {
 		);
 
 		$this->assertInstanceOf( \WP_Error::class, $result );
-		$this->assertSame( 'infinitum_updater_insecure_download', $result->get_error_code() );
+		$this->assertSame( 'product_manager_updater_insecure_download', $result->get_error_code() );
 		$this->assertSame( array(), $GLOBALS['infinitum_test_downloads'] );
 	}
 
@@ -364,7 +364,8 @@ class Updater_Hooks_Test extends Updater_Test_Case {
 		list( $updater, $http ) = $this->updater(
 			$this->theme_config(
 				array(
-					'server_url' => 'http://localhost:8080/wp-json/product-manager/v1',
+					'server_url'  => 'http://localhost:8080/wp-json/product-manager/v1',
+					'hook_prefix' => 'infinitum_updater',
 				)
 			),
 			array(

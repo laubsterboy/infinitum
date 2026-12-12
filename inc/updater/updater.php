@@ -2,13 +2,17 @@
 /**
  * WordPress theme and plugin update hooks.
  *
- * @package Infinitum
+ * @package ProductManagerClientUpdater
  * @since   1.10.0
  */
 
-namespace infinitum\inc\updater;
+namespace ProductManager\ClientUpdater\V1;
 
-defined( 'ABSPATH' ) || defined( 'INFINITUM_UPDATER_TESTING' ) || exit;
+defined( 'ABSPATH' ) || defined( 'PRODUCT_MANAGER_CLIENT_UPDATER_TESTING' ) || exit;
+
+if ( class_exists( __NAMESPACE__ . '\\Updater', false ) ) {
+	return;
+}
 
 /**
  * Connects an Update_Client to WordPress update transients.
@@ -491,8 +495,9 @@ class Updater {
 		$package = $this->client->check( $this->environment() );
 		if ( ! is_array( $package ) ) {
 			return new \WP_Error(
-				'infinitum_updater_unavailable',
-				__( 'Update information is temporarily unavailable. Please try again shortly.', 'infinitum' )
+				'product_manager_updater_unavailable',
+				// phpcs:ignore WordPress.WP.I18n.NonSingularStringLiteralDomain
+				__( 'Update information is temporarily unavailable. Please try again shortly.', $this->config->text_domain() )
 			);
 		}
 
@@ -602,14 +607,16 @@ class Updater {
 		if ( '' === $download_url || ! $this->client->remote_url_allowed( $download_url, $this->insecure_urls_allowed() ) ) {
 			if ( ! $this->client->remote_url_allowed( $package, $this->insecure_urls_allowed() ) ) {
 				return new \WP_Error(
-					'infinitum_updater_insecure_download',
-					__( 'The update package URL must use HTTPS.', 'infinitum' )
+					'product_manager_updater_insecure_download',
+					// phpcs:ignore WordPress.WP.I18n.NonSingularStringLiteralDomain
+					__( 'The update package URL must use HTTPS.', $this->config->text_domain() )
 				);
 			}
 
 			return new \WP_Error(
-				'infinitum_updater_download_unavailable',
-				__( 'The update package could not be downloaded.', 'infinitum' )
+				'product_manager_updater_download_unavailable',
+				// phpcs:ignore WordPress.WP.I18n.NonSingularStringLiteralDomain
+				__( 'The update package could not be downloaded.', $this->config->text_domain() )
 			);
 		}
 
@@ -643,8 +650,9 @@ class Updater {
 		if ( ! is_string( $file ) || ! $this->client->verify_sha256_file( $file, $expected ) ) {
 			$this->delete_file( $file );
 			return new \WP_Error(
-				'infinitum_updater_checksum_mismatch',
-				__( 'The downloaded update package failed an integrity check and was discarded.', 'infinitum' )
+				'product_manager_updater_checksum_mismatch',
+				// phpcs:ignore WordPress.WP.I18n.NonSingularStringLiteralDomain
+				__( 'The downloaded update package failed an integrity check and was discarded.', $this->config->text_domain() )
 			);
 		}
 
@@ -666,8 +674,9 @@ class Updater {
 
 		if ( ! function_exists( 'download_url' ) ) {
 			return new \WP_Error(
-				'infinitum_updater_download_unavailable',
-				__( 'The update package could not be downloaded.', 'infinitum' )
+				'product_manager_updater_download_unavailable',
+				// phpcs:ignore WordPress.WP.I18n.NonSingularStringLiteralDomain
+				__( 'The update package could not be downloaded.', $this->config->text_domain() )
 			);
 		}
 
@@ -678,8 +687,9 @@ class Updater {
 			}
 
 			return new \WP_Error(
-				'infinitum_updater_download_unavailable',
-				__( 'The update package could not be downloaded.', 'infinitum' )
+				'product_manager_updater_download_unavailable',
+				// phpcs:ignore WordPress.WP.I18n.NonSingularStringLiteralDomain
+				__( 'The update package could not be downloaded.', $this->config->text_domain() )
 			);
 		}
 
@@ -1167,16 +1177,17 @@ class Updater {
 	 * @return bool
 	 */
 	private function insecure_urls_allowed() {
-		$allowed = defined( 'INFINITUM_UPDATER_ALLOW_INSECURE_URLS' ) && true === INFINITUM_UPDATER_ALLOW_INSECURE_URLS;
-
-		if ( ! function_exists( 'apply_filters' ) ) {
+		$allowed = $this->config->allow_insecure_urls();
+		$prefix  = $this->config->hook_prefix();
+		if ( '' === $prefix || ! function_exists( 'apply_filters' ) ) {
 			return $allowed;
 		}
 
 		/**
-		 * Opts in to non-HTTPS update server and package URLs.
+		 * Opts in to non-HTTPS update server and package URLs for one product.
 		 *
-		 * Intended for local development only. Leave this false on public sites.
+		 * The hook name is `{hook_prefix}_allow_insecure_urls` from that
+		 * product's config.php. Intended for local development only.
 		 * Certificate verification stays enabled either way.
 		 *
 		 * @since 1.10.0
@@ -1185,7 +1196,7 @@ class Updater {
 		 * @param string $slug    Product slug.
 		 * @param string $type    Product type, `theme` or `plugin`.
 		 */
-		return (bool) apply_filters( 'infinitum_updater_allow_insecure_urls', $allowed, $this->config->slug(), $this->config->type() );
+		return (bool) apply_filters( $prefix . '_allow_insecure_urls', $allowed, $this->config->slug(), $this->config->type() );
 	}
 
 }
