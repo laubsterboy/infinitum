@@ -35,6 +35,9 @@ vendor
 /build/
 /dist/
 
+#PHPUnit
+.phpunit.cache
+
 #WP ENV
 .wp-env.json
 .htaccess

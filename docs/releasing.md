@@ -29,7 +29,7 @@ Leave the steps and scripts otherwise unchanged. CI passes `--slug` and `--dev-v
 
 `.distignore` is an rsync exclude list: a leading `/` anchors to the project root, and `#` starts a comment. It includes the old Phing exclusions (`.vscode/`, `vendor/`, `.dev.txt`, `.editorconfig`, `.gitattributes`, `.gitignore`, `.phpcs.xml.dist`, `composer.json`, `composer.lock`) plus `.git/`, `.github/`, `bin/`, `tests/`, `phpunit.xml*`, `node_modules/`, `package*.json`, `readme.md`, logs, `.DS_Store`, `Thumbs.db`, `build/`, `dist/`, and `docs/`.
 
-`/vendor/` is excluded because this theme has no runtime Composer packages. `composer.json` requires only PHP. `composer.lock` lists development PHPCS packages and an empty `packages` array.
+`/vendor/` is excluded because this theme has no runtime Composer packages. `composer.json` requires only PHP. `composer.lock` lists development packages and an empty `packages` array.
 
 ## Local tools
 
@@ -64,7 +64,7 @@ The workflow also accepts `v1.10.0`. Pushing the tag checks out the full history
 
 ### Quality gate
 
-`composer.json` does not define test or lint scripts, and there is no PHPUnit suite. `php -l` passes on `main`. `phpcs` with `.phpcs.xml.dist` currently reports 3359 pre-existing WordPress-Core errors, so the release workflow does not run PHPCS. Fixing that baseline is separate from cutting a release.
+`composer test` runs the PHPUnit suite, and `composer phpcs` runs PHPCS. The release workflow runs `php -l` but does not run the test suite or PHPCS. PHPCS with `.phpcs.xml.dist` has pre-existing WordPress-Core errors; fixing that baseline is separate from cutting a release.
 
 ### Public repository
 

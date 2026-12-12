@@ -38,3 +38,4 @@ package*.json
 .DS_Store
 Thumbs.db
 .phpcs.cache
+.phpunit.cache

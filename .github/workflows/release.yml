@@ -59,9 +59,8 @@ jobs:
           # Full history is required for the git bundle backup.
           fetch-depth: 0
 
-      # composer.json has no test or lint scripts. require-dev is PHPCS only,
-      # and phpcs on main reports thousands of pre-existing WordPress-Core
-      # violations, so it is not a release gate. php -l is clean.
+      # PHPCS has pre-existing WordPress-Core violations, so it is not a
+      # release gate. This workflow checks PHP syntax without Composer.
       - name: PHP syntax check
         run: |
           set -euo pipefail

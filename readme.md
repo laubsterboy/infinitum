@@ -4,6 +4,15 @@ A clean and elegant starter theme, or framework, for WordPress used to build bea
 ## Releasing
 Tagged releases are built with `bin/build-release.sh` and `.github/workflows/release.yml`. The dev tree stays on `0.0.0infinitum`; the version is stamped only in the build output. See [docs/releasing.md](docs/releasing.md) for a local build, the Actions artifact, and the Proton Drive backup.
 
+## Updates
+Infinitum checks for theme updates through the Product Manager client in `inc/updater`. The check is off until you set a server URL. Add this to `wp-config.php`:
+
+```php
+define( 'INFINITUM_UPDATE_SERVER_URL', 'https://store.example.com/wp-json/product-manager/v1' );
+```
+
+The same filter is `infinitum_update_server_url`. Its host must match the `Update URI` in `style.css` (`https://store.johnrussell.dev/`) so WordPress routes the theme through that store and Infinitum is left out of requests to WordPress.org. An optional license key can be set with `INFINITUM_UPDATE_LICENSE_KEY` or the `infinitum_update_license_key` filter. It is sent only in the JSON body of the update check. See `inc/updater/README.md`. Infinitum's constants and filters live only in `inc/updater/config.php`; the rest of that directory is a generic drop-in.
+
 ## License
 This project is licensed under the GPL 3.0 or later
 
