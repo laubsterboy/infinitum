@@ -91,13 +91,12 @@ class Theme {
 	public readonly string $uri;
 
 	/**
-	 * Updator
-	 * 
-	 * @since 0.0.1
-	 * @access protected
-	 * @var EDD_Theme_Updater_Admin $updater
+	 * Product Manager client updater.
+	 *
+	 * @since 1.10.0
+	 * @var \ProductManager\ClientUpdater\V1\Updater|null
 	 */
-	protected $updater;
+	protected $updater = null;
 
 	/**
 	 * Version
@@ -433,10 +432,8 @@ class Theme {
 		require_once get_theme_file_path('inc/theme/breadcrumbs/breadcrumbs.php');
 		require_once get_theme_file_path('inc/theme/drawers/drawers.php');
 
-		// Load Theme Updater
-		if (!class_exists('EDD_Theme_Updater_Admin')) {
-			require_once get_theme_file_path('inc/theme/updater/theme-updater-admin.php');
-		}
+		// Load the Product Manager client updater.
+		require_once get_theme_file_path( 'inc/updater/bootstrap.php' );
 
 		// Load 3rd Party Integrations
 		require_once get_theme_file_path('inc/integrations/integrations.php');
@@ -900,59 +897,23 @@ class Theme {
 
 
 	/**
-	 * Configure the EDD Updater Admin
-	 * 
-	 * @since 0.0.1
+	 * Configure the Product Manager client updater.
+	 *
+	 * Update checks stay disabled until INFINITUM_UPDATE_SERVER_URL or the
+	 * infinitum_update_server_url filter provides a server URL.
+	 *
+	 * @since 1.10.0
+	 *
 	 * @return void
 	 */
 	protected function set_updater_config(): void {
-		$theme = wp_get_theme('infinitum');
-		$author = $theme->exists() ? $theme->get('Author') : '';
+		$config = require $this->dir . 'inc/updater/config.php';
+		if ( ! is_array( $config ) ) {
+			return;
+		}
 
-		$this->updater = new \EDD_Theme_Updater_Admin(array(
-			'remote_api_url'	=> 'https://store.johnrussell.dev',
-			'item_name'			=> 'Infinitum Theme',
-			'theme_slug'		=> 'infinitum',
-			'version'			=> $this->version,
-			'author'			=> $author,
-			'download_id'		=> '',
-			'renew_url'			=> '',
-			'beta'				=> false,
-			'item_id'			=> ''
-		),
-		array(
-			'theme-license'             => __('Theme License', $this->textdomain),
-			'enter-key'                 => __('Enter your theme license key.', $this->textdomain),
-			'license-key'               => __('License Key', $this->textdomain),
-			'license-action'            => __('License Action', $this->textdomain),
-			'deactivate-license'        => __('Deactivate License', $this->textdomain),
-			'activate-license'          => __('Activate License', $this->textdomain),
-			'status-unknown'            => __('License status is unknown.', $this->textdomain),
-			'renew'                     => __('Renew?', $this->textdomain),
-			'unlimited'                 => __('unlimited', $this->textdomain),
-			'license-key-is-active'     => __('License key is active.', $this->textdomain),
-			/* translators: the license expiration date */
-			'expires%s'                 => __('Expires %s.', $this->textdomain),
-			'expires-never'             => __('Lifetime License.', $this->textdomain),
-			/* translators: 1. the number of sites activated 2. the total number of activations allowed. */
-			'%1$s/%2$-sites'            => __('You have %1$s / %2$s sites activated.', $this->textdomain),
-			'activation-limit'          => __('Your license key has reached its activation limit.', $this->textdomain),
-			/* translators: the license expiration date */
-			'license-key-expired-%s'    => __('License key expired %s.', $this->textdomain),
-			'license-key-expired'       => __('License key has expired.', $this->textdomain),
-			/* translators: the license expiration date */
-			'license-expired-on'        => __('Your license key expired on %s.', $this->textdomain),
-			'license-keys-do-not-match' => __('License keys do not match.', $this->textdomain),
-			'license-is-inactive'       => __('License is inactive.', $this->textdomain),
-			'license-key-is-disabled'   => __('License key is disabled.', $this->textdomain),
-			'license-key-invalid'       => __('Invalid license.', $this->textdomain),
-			'site-is-inactive'          => __('Site is inactive.', $this->textdomain),
-			/* translators: the theme name */
-			'item-mismatch'             => __('This appears to be an invalid license key for %s.', $this->textdomain),
-			'license-status-unknown'    => __('License status is unknown.', $this->textdomain),
-			'update-notice'             => __("Updating this theme will lose any customizations you have made. 'Cancel' to stop, 'OK' to update.", $this->textdomain),
-			'error-generic'             => __('An error occurred, please try again.', $this->textdomain),
-		));
+		$this->updater = new \ProductManager\ClientUpdater\V1\Updater( $config );
+		$this->updater->register();
 	}
 
 

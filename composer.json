@@ -21,7 +21,12 @@
 	},
 	"require-dev": {
 		"dealerdirect/phpcodesniffer-composer-installer": "^0.7.1",
+		"phpunit/phpunit": "^10.5",
 		"wptrt/wpthemereview": "^0.2.1"
+	},
+	"scripts": {
+		"phpcs": "phpcs",
+		"test": "phpunit --do-not-cache-result"
 	},
 	"config": {
 		"allowed-plugins": {

@@ -31,6 +31,9 @@ node_modules
 #Composer
 vendor
 
+#PHPUnit
+.phpunit.cache
+
 #WP ENV
 .wp-env.json
 .htaccess
