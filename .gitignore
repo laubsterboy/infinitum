@@ -31,6 +31,10 @@ node_modules
 #Composer
 vendor
 
+# Release build output
+/build/
+/dist/
+
 #WP ENV
 .wp-env.json
 .htaccess
