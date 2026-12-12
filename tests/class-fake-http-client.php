@@ -35,6 +35,13 @@ class Fake_Http_Client implements Http_Client {
 	public $throw = false;
 
 	/**
+	 * Responses returned in order before $response is used.
+	 *
+	 * @var array<int, array{code:int,body:string}|null>
+	 */
+	public $responses = array();
+
+	/**
 	 * Record the POST.
 	 *
 	 * @param string              $url        URL.
@@ -53,6 +60,10 @@ class Fake_Http_Client implements Http_Client {
 
 		if ( $this->throw ) {
 			throw new \RuntimeException( 'network down' );
+		}
+
+		if ( array() !== $this->responses ) {
+			return array_shift( $this->responses );
 		}
 
 		return $this->response;

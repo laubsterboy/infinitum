@@ -67,6 +67,17 @@ class Update_Client {
 	private $cache;
 
 	/**
+	 * Results already fetched during this request, keyed by cache key.
+	 *
+	 * Keeps the hostname filter and the transient filter from both calling
+	 * the update server during one WordPress update cycle. A forced refresh
+	 * does not read or write this map.
+	 *
+	 * @var array<string, array<string, mixed>|null>
+	 */
+	private $cycle = array();
+
+	/**
 	 * Create a client.
 	 *
 	 * @since 1.10.0
@@ -139,9 +150,10 @@ class Update_Client {
 	 * @since 1.10.0
 	 *
 	 * @param array $environment Runtime values: site_url, wp_version, php_version, allow_insecure.
+	 * @param bool  $force       Skip cached and same-request results and contact the server.
 	 * @return array<string,mixed>|null
 	 */
-	public function check( array $environment ) {
+	public function check( array $environment, $force = false ) {
 		if ( ! $this->config->valid() ) {
 			return null;
 		}
@@ -153,20 +165,32 @@ class Update_Client {
 
 		$license   = $this->resolve_license_key();
 		$cache_key = $this->cache_key( $environment, $license );
-		$cached    = $this->cache->get( $cache_key );
-		if ( is_array( $cached ) && isset( $cached['status'] ) ) {
-			if ( 'ok' === $cached['status'] && isset( $cached['package'] ) && is_array( $cached['package'] ) ) {
-				return $cached['package'];
-			}
+		if ( ! $force && array_key_exists( $cache_key, $this->cycle ) ) {
+			return $this->cycle[ $cache_key ];
+		}
 
-			if ( 'error' === $cached['status'] ) {
-				return null;
+		if ( ! $force ) {
+			$cached = $this->cache->get( $cache_key );
+			if ( is_array( $cached ) && isset( $cached['status'] ) ) {
+				if ( 'ok' === $cached['status'] && isset( $cached['package'] ) && is_array( $cached['package'] ) ) {
+					$this->cycle[ $cache_key ] = $cached['package'];
+					return $cached['package'];
+				}
+
+				if ( 'error' === $cached['status'] ) {
+					$this->cycle[ $cache_key ] = null;
+					return null;
+				}
 			}
 		}
 
 		$package = $this->request_package( $environment, $allow_insecure, $license );
 		if ( null === $package ) {
-			$this->remember( $cache_key, array( 'status' => 'error' ), $this->config->error_cache_ttl() );
+			// A failed refresh must not hide a package that is already cached.
+			if ( ! $force ) {
+				$this->remember( $cache_key, array( 'status' => 'error' ), $this->config->error_cache_ttl() );
+				$this->cycle[ $cache_key ] = null;
+			}
 			return null;
 		}
 
@@ -202,6 +226,10 @@ class Update_Client {
 			);
 		}
 
+		if ( ! $force ) {
+			$this->cycle[ $cache_key ] = $package;
+		}
+
 		return $package;
 	}
 
@@ -213,7 +241,8 @@ class Update_Client {
 	 * @return void
 	 */
 	public function clear() {
-		$pointer = $this->cache->get( $this->pointer_key() );
+		$this->cycle = array();
+		$pointer     = $this->cache->get( $this->pointer_key() );
 		if ( is_array( $pointer ) && isset( $pointer['keys'] ) && is_array( $pointer['keys'] ) ) {
 			foreach ( $pointer['keys'] as $key ) {
 				if ( is_string( $key ) && '' !== $key ) {

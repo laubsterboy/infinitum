@@ -17,7 +17,7 @@ A clean and elegant starter theme, or framework, used to build beautiful website
 == Changelog ==
 
 = 1.10.0 - 2026-12-12 =
-* Added: Reusable Product Manager client updater for theme and plugin updates, wired into Infinitum and idle until an update server URL is configured
+* Added: Reusable Product Manager client updater for theme and plugin updates, wired into Infinitum and idle until an update server URL is configured. Update URI keeps WordPress.org from owning the theme slug, and downloads refresh a short-lived package URL before install.
 * Removed: Legacy Easy Digital Downloads theme updater
 
 = 1.9.0 - 2026-04-17 =

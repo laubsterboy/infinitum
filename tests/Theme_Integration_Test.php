@@ -32,7 +32,8 @@ class Theme_Integration_Test extends Updater_Test_Case {
 		$updater = Theme_Integration::boot();
 
 		$this->assertFalse( $updater->enabled() );
-		$this->assertSame( array(), $GLOBALS['infinitum_test_hooks'] );
+		$hooks = array_column( $GLOBALS['infinitum_test_hooks'], 1 );
+		$this->assertSame( array( 'http_request_args' ), $hooks );
 		$this->assertSame( '', Theme_Integration::server_url() );
 	}
 

@@ -13,9 +13,10 @@ defined( 'ABSPATH' ) || defined( 'INFINITUM_UPDATER_TESTING' ) || exit;
 /**
  * Connects an Update_Client to WordPress update transients.
  *
- * Themes use pre_set_site_transient_update_themes. Plugins also supply
- * plugins_api for the details modal. Package downloads are checked in
- * upgrader_pre_download when the server sent a SHA-256 digest.
+ * Themes use pre_set_site_transient_update_themes and the WordPress 5.8
+ * update_themes_{hostname} filter. Plugins use the matching plugin hooks
+ * and plugins_api. Package downloads refresh a short-lived download URL
+ * and verify SHA-256 in upgrader_pre_download.
  *
  * @since 1.10.0
  */
@@ -107,11 +108,22 @@ class Updater {
 	 * @return void
 	 */
 	public function register() {
-		if ( $this->registered || ! $this->enabled() ) {
+		if ( $this->registered ) {
 			return;
 		}
 
 		$this->registered = true;
+
+		if ( $this->config->valid() ) {
+			add_filter( 'http_request_args', array( $this, 'filter_wordpress_org_request' ), 10, 2 );
+		}
+
+		if ( ! $this->enabled() ) {
+			return;
+		}
+
+		$hook     = Config::TYPE_THEME === $this->config->type() ? 'update_themes_' : 'update_plugins_';
+		$callback = Config::TYPE_THEME === $this->config->type() ? 'filter_theme_hostname' : 'filter_plugin_hostname';
 
 		if ( Config::TYPE_THEME === $this->config->type() ) {
 			add_filter( 'pre_set_site_transient_update_themes', array( $this, 'filter_theme_updates' ) );
@@ -122,11 +134,15 @@ class Updater {
 			add_action( 'delete_site_transient_update_plugins', array( $this, 'clear_cache' ) );
 		}
 
+		foreach ( $this->server_hostnames() as $hostname ) {
+			add_filter( $hook . $hostname, array( $this, $callback ), 10, 4 );
+		}
+
 		add_filter( 'upgrader_pre_download', array( $this, 'filter_pre_download' ), 10, 4 );
 		add_action( 'upgrader_process_complete', array( $this, 'on_upgrader_complete' ), 9, 2 );
 
-		foreach ( array( 'load-update-core.php', 'load-themes.php', 'load-plugins.php', 'load-update.php' ) as $hook ) {
-			add_action( $hook, array( $this, 'maybe_clear_for_force_check' ), 1 );
+		foreach ( array( 'load-update-core.php', 'load-themes.php', 'load-plugins.php', 'load-update.php' ) as $screen ) {
+			add_action( $screen, array( $this, 'maybe_clear_for_force_check' ), 1 );
 		}
 	}
 
@@ -161,6 +177,95 @@ class Updater {
 		} catch ( \Throwable $unused ) {
 			unset( $unused );
 			return $value;
+		}
+	}
+
+	/**
+	 * Answer WordPress 5.8's update_themes_{hostname} filter.
+	 *
+	 * Core calls this only when the theme header Update URI uses the same
+	 * hostname as the configured server URL. Returning the package here and
+	 * from the transient filter shares one check per request.
+	 *
+	 * @since 1.10.0
+	 *
+	 * @param mixed       $update     Existing update data. False asks core to skip the theme.
+	 * @param mixed       $theme_data Theme header data. Unused.
+	 * @param string|null $stylesheet Theme directory slug.
+	 * @param mixed       $locales    Installed locales. Unused.
+	 * @return mixed
+	 */
+	public function filter_theme_hostname( $update, $theme_data = null, $stylesheet = null, $locales = null ) {
+		unset( $theme_data, $locales );
+
+		try {
+			if ( Config::TYPE_THEME !== $this->config->type() || ! is_string( $stylesheet ) || $stylesheet !== $this->config->slug() ) {
+				return $update;
+			}
+
+			$package = $this->current_package();
+			if ( ! is_array( $package ) ) {
+				return $update;
+			}
+
+			return $this->theme_update_item( $package );
+		} catch ( \Throwable $unused ) {
+			unset( $unused );
+			return $update;
+		}
+	}
+
+	/**
+	 * Answer WordPress 5.8's update_plugins_{hostname} filter.
+	 *
+	 * @since 1.10.0
+	 *
+	 * @param mixed       $update      Existing update data. False asks core to skip the plugin.
+	 * @param mixed       $plugin_data Plugin header data. Unused.
+	 * @param string|null $plugin_file Plugin basename.
+	 * @param mixed       $locales     Installed locales. Unused.
+	 * @return mixed
+	 */
+	public function filter_plugin_hostname( $update, $plugin_data = null, $plugin_file = null, $locales = null ) {
+		unset( $plugin_data, $locales );
+
+		try {
+			if ( Config::TYPE_PLUGIN !== $this->config->type() || ! is_string( $plugin_file ) || $plugin_file !== $this->config->basename() ) {
+				return $update;
+			}
+
+			$package = $this->current_package();
+			if ( ! is_array( $package ) ) {
+				return $update;
+			}
+
+			return $this->plugin_update_item( $package );
+		} catch ( \Throwable $unused ) {
+			unset( $unused );
+			return $update;
+		}
+	}
+
+	/**
+	 * Remove this product from WordPress.org update-check payloads.
+	 *
+	 * Update URI stops core from trusting an api.wordpress.org result, but
+	 * core still includes the product in the request. Stripping it avoids
+	 * slug collisions and keeps a commercial theme or plugin off that server.
+	 * Requests to any other host, including the Product Manager, are unchanged.
+	 *
+	 * @since 1.10.0
+	 *
+	 * @param mixed  $args HTTP request arguments.
+	 * @param string $url  Request URL.
+	 * @return mixed
+	 */
+	public function filter_wordpress_org_request( $args, $url ) {
+		try {
+			return $this->strip_wordpress_org_request( $args, $url );
+		} catch ( \Throwable $unused ) {
+			unset( $unused );
+			return $args;
 		}
 	}
 
@@ -420,11 +525,12 @@ class Updater {
 		return array(
 			'theme'          => $this->config->slug(),
 			'new_version'    => $package['version'],
+			'version'        => $package['version'],
 			'url'            => $package['homepage'],
 			'package'        => $package['download_url'],
 			'requires'       => $package['requires'],
-			'tested'         => $package['tested'],
 			'requires_php'   => $package['requires_php'],
+			'tested'         => $package['tested'],
 			'package_sha256' => $package['package_sha256'],
 		);
 	}
@@ -443,13 +549,16 @@ class Updater {
 		$item->slug           = $this->config->slug();
 		$item->plugin         = $this->config->basename();
 		$item->new_version    = $package['version'];
+		$item->version        = $package['version'];
 		$item->url            = $package['homepage'];
 		$item->package        = $package['download_url'];
+		$item->icons          = $package['icons'];
+		$item->banners        = $package['banners'];
+		$item->banners_rtl    = array();
 		$item->tested         = $package['tested'];
 		$item->requires_php   = $package['requires_php'];
 		$item->requires       = $package['requires'];
-		$item->icons          = $package['icons'];
-		$item->banners        = $package['banners'];
+		$item->compatibility  = new \stdClass();
 		$item->package_sha256 = $package['package_sha256'];
 
 		return $item;
@@ -474,32 +583,46 @@ class Updater {
 			return $reply;
 		}
 
-		if ( ! $this->client->remote_url_allowed( $package, $this->insecure_urls_allowed() ) ) {
+		$download_url = '';
+		$hash         = '';
+		$fresh        = $this->client->check( $this->environment(), true );
+		if ( is_array( $fresh ) && isset( $fresh['download_url'] ) && is_string( $fresh['download_url'] ) ) {
+			$download_url = $fresh['download_url'];
+			$hash         = isset( $fresh['package_sha256'] ) && is_string( $fresh['package_sha256'] ) ? $fresh['package_sha256'] : '';
+		}
+
+		if ( '' === $download_url ) {
+			$issued = $this->client->issued_package();
+			if ( '' !== $issued['download_url'] && ! $this->url_mismatch( $issued['download_url'], $package ) ) {
+				$download_url = $package;
+				$hash         = $issued['package_sha256'];
+			}
+		}
+
+		if ( '' === $download_url || ! $this->client->remote_url_allowed( $download_url, $this->insecure_urls_allowed() ) ) {
+			if ( ! $this->client->remote_url_allowed( $package, $this->insecure_urls_allowed() ) ) {
+				return new \WP_Error(
+					'infinitum_updater_insecure_download',
+					__( 'The update package URL must use HTTPS.', 'infinitum' )
+				);
+			}
+
 			return new \WP_Error(
-				'infinitum_updater_insecure_download',
-				__( 'The update package URL must use HTTPS.', 'infinitum' )
+				'infinitum_updater_download_unavailable',
+				__( 'The update package could not be downloaded.', 'infinitum' )
 			);
 		}
 
-		$advertised = $this->advertised_package_url();
-		$issued     = $this->client->issued_package();
-		if ( $this->url_mismatch( $advertised, $package ) || $this->url_mismatch( $issued['download_url'], $package ) ) {
-			return new \WP_Error(
-				'infinitum_updater_package_mismatch',
-				__( 'The update package URL did not match the URL provided by the update server.', 'infinitum' )
-			);
+		$refresh_changed_url = $this->url_mismatch( $download_url, $package );
+		if ( $this->config->verify_sha256() && '' !== $hash ) {
+			return $this->download_and_verify( $download_url, $hash );
 		}
 
-		if ( ! $this->config->verify_sha256() ) {
-			return $reply;
+		if ( $refresh_changed_url ) {
+			return $this->fetch_package( $download_url );
 		}
 
-		$expected = '' !== $issued['package_sha256'] ? $issued['package_sha256'] : $this->expected_sha256( $package );
-		if ( '' === $expected ) {
-			return $reply;
-		}
-
-		return $this->download_and_verify( $package, $expected );
+		return $reply;
 	}
 
 	/**
@@ -512,6 +635,31 @@ class Updater {
 	 * @return string|\WP_Error Local file path or an error.
 	 */
 	private function download_and_verify( $package, $expected ) {
+		$file = $this->fetch_package( $package );
+		if ( is_wp_error( $file ) ) {
+			return $file;
+		}
+
+		if ( ! is_string( $file ) || ! $this->client->verify_sha256_file( $file, $expected ) ) {
+			$this->delete_file( $file );
+			return new \WP_Error(
+				'infinitum_updater_checksum_mismatch',
+				__( 'The downloaded update package failed an integrity check and was discarded.', 'infinitum' )
+			);
+		}
+
+		return $file;
+	}
+
+	/**
+	 * Download a package to a local file.
+	 *
+	 * @since 1.10.0
+	 *
+	 * @param string $package Package URL.
+	 * @return string|\WP_Error Local file path or an error.
+	 */
+	private function fetch_package( $package ) {
 		if ( ! function_exists( 'download_url' ) && defined( 'ABSPATH' ) ) {
 			require_once ABSPATH . 'wp-admin/includes/file.php';
 		}
@@ -524,15 +672,14 @@ class Updater {
 		}
 
 		$file = download_url( $package, $this->config->download_timeout() );
-		if ( is_wp_error( $file ) ) {
-			return $file;
-		}
+		if ( is_wp_error( $file ) || ! is_string( $file ) || '' === $file ) {
+			if ( is_wp_error( $file ) ) {
+				return $file;
+			}
 
-		if ( ! is_string( $file ) || ! $this->client->verify_sha256_file( $file, $expected ) ) {
-			$this->delete_file( $file );
 			return new \WP_Error(
-				'infinitum_updater_checksum_mismatch',
-				__( 'The downloaded update package failed an integrity check and was discarded.', 'infinitum' )
+				'infinitum_updater_download_unavailable',
+				__( 'The update package could not be downloaded.', 'infinitum' )
 			);
 		}
 
@@ -757,6 +904,259 @@ class Updater {
 			'php_version'    => PHP_VERSION,
 			'allow_insecure' => $this->insecure_urls_allowed(),
 		);
+	}
+
+	/**
+	 * Normalized package for the current update cycle.
+	 *
+	 * @since 1.10.0
+	 *
+	 * @return array<string,mixed>|null
+	 */
+	private function current_package() {
+		if ( $this->installing() ) {
+			return null;
+		}
+
+		return $this->client->check( $this->environment() );
+	}
+
+	/**
+	 * Hostnames used for update_themes_{hostname} and update_plugins_{hostname}.
+	 *
+	 * WordPress derives the hook from the product's Update URI header and does
+	 * not normalize case. The header host has to match the server URL host.
+	 *
+	 * @since 1.10.0
+	 *
+	 * @return string[]
+	 */
+	private function server_hostnames() {
+		$parts = wp_parse_url( $this->config->server_url() );
+		if ( ! is_array( $parts ) || empty( $parts['host'] ) || ! is_string( $parts['host'] ) ) {
+			return array();
+		}
+
+		$hosts = array();
+		foreach ( array( $parts['host'], strtolower( $parts['host'] ) ) as $host ) {
+			if ( preg_match( '/^[A-Za-z0-9.-]+$/', $host ) ) {
+				$hosts[ $host ] = $host;
+			}
+		}
+
+		return array_values( $hosts );
+	}
+
+	/**
+	 * Strip this product from an api.wordpress.org update check.
+	 *
+	 * @since 1.10.0
+	 *
+	 * @param mixed  $args Request arguments.
+	 * @param string $url  Request URL.
+	 * @return mixed
+	 */
+	private function strip_wordpress_org_request( $args, $url ) {
+		if ( ! is_array( $args ) || ! is_string( $url ) || ! $this->is_wordpress_org_update_check( $url ) ) {
+			return $args;
+		}
+
+		if ( ! isset( $args['body'] ) || ! is_array( $args['body'] ) ) {
+			return $args;
+		}
+
+		$path = wp_parse_url( $url, PHP_URL_PATH );
+		$path = is_string( $path ) ? $path : '';
+
+		if ( Config::TYPE_THEME === $this->config->type() && str_contains( $path, '/themes/update-check' ) ) {
+			$args['body'] = $this->strip_theme_from_wordpress_org( $args['body'] );
+		}
+
+		if ( Config::TYPE_PLUGIN === $this->config->type() && str_contains( $path, '/plugins/update-check' ) ) {
+			$args['body'] = $this->strip_plugin_from_wordpress_org( $args['body'] );
+		}
+
+		return $args;
+	}
+
+	/**
+	 * Whether a URL is a WordPress.org theme or plugin update check.
+	 *
+	 * @since 1.10.0
+	 *
+	 * @param string $url Request URL.
+	 * @return bool
+	 */
+	private function is_wordpress_org_update_check( $url ) {
+		$parts = wp_parse_url( $url );
+		if ( ! is_array( $parts ) || empty( $parts['host'] ) || ! is_string( $parts['host'] ) ) {
+			return false;
+		}
+
+		if ( 'api.wordpress.org' !== strtolower( $parts['host'] ) ) {
+			return false;
+		}
+
+		$path = isset( $parts['path'] ) && is_string( $parts['path'] ) ? $parts['path'] : '';
+
+		return str_contains( $path, '/themes/update-check' ) || str_contains( $path, '/plugins/update-check' );
+	}
+
+	/**
+	 * Remove this theme from the themes update-check body.
+	 *
+	 * @since 1.10.0
+	 *
+	 * @param array $body Request body.
+	 * @return array
+	 */
+	private function strip_theme_from_wordpress_org( array $body ) {
+		$data = $this->decode_request_field( isset( $body['themes'] ) ? $body['themes'] : null );
+		if ( null === $data ) {
+			return $body;
+		}
+
+		$slug = $this->config->slug();
+		if ( isset( $data['themes'] ) && is_array( $data['themes'] ) ) {
+			unset( $data['themes'][ $slug ] );
+			if ( array() === $data['themes'] ) {
+				$data['themes'] = new \stdClass();
+			}
+		}
+
+		if ( isset( $data['active'] ) && $slug === $data['active'] ) {
+			$data['active'] = '';
+		}
+
+		$body['themes'] = $this->encode_request_field( isset( $body['themes'] ) ? $body['themes'] : null, $data );
+		if ( isset( $body['translations'] ) ) {
+			$body['translations'] = $this->strip_translation_key( $body['translations'], $slug );
+		}
+
+		return $body;
+	}
+
+	/**
+	 * Remove this plugin from the plugins update-check body.
+	 *
+	 * @since 1.10.0
+	 *
+	 * @param array $body Request body.
+	 * @return array
+	 */
+	private function strip_plugin_from_wordpress_org( array $body ) {
+		$data = $this->decode_request_field( isset( $body['plugins'] ) ? $body['plugins'] : null );
+		if ( null === $data ) {
+			return $body;
+		}
+
+		$basename = $this->config->basename();
+		$slug     = $this->config->slug();
+		if ( isset( $data['plugins'] ) && is_array( $data['plugins'] ) ) {
+			unset( $data['plugins'][ $basename ] );
+			if ( array() === $data['plugins'] ) {
+				$data['plugins'] = new \stdClass();
+			}
+		}
+
+		foreach ( array( 'active', 'network_active' ) as $list ) {
+			if ( ! isset( $data[ $list ] ) || ! is_array( $data[ $list ] ) ) {
+				continue;
+			}
+
+			$remaining = array();
+			foreach ( $data[ $list ] as $file ) {
+				if ( is_string( $file ) && $basename !== $file ) {
+					$remaining[] = $file;
+				}
+			}
+			$data[ $list ] = $remaining;
+		}
+
+		$body['plugins'] = $this->encode_request_field( isset( $body['plugins'] ) ? $body['plugins'] : null, $data );
+		if ( isset( $body['translations'] ) ) {
+			$body['translations'] = $this->strip_translation_key( $body['translations'], $slug );
+		}
+
+		return $body;
+	}
+
+	/**
+	 * Remove one product key from a translations JSON field.
+	 *
+	 * @since 1.10.0
+	 *
+	 * @param mixed  $field Existing field value.
+	 * @param string $key   Theme stylesheet or plugin slug.
+	 * @return mixed
+	 */
+	private function strip_translation_key( $field, $key ) {
+		$data = $this->decode_request_field( $field );
+		if ( null === $data || ! isset( $data[ $key ] ) ) {
+			return $field;
+		}
+
+		unset( $data[ $key ] );
+
+		if ( ! is_string( $field ) ) {
+			return array() === $data ? new \stdClass() : $data;
+		}
+
+		$encoded = wp_json_encode( array() === $data ? new \stdClass() : $data );
+		if ( ! is_string( $encoded ) ) {
+			return $field;
+		}
+
+		return $encoded;
+	}
+
+	/**
+	 * Decode a JSON request field.
+	 *
+	 * Core sends these fields as JSON strings. An array is accepted too.
+	 *
+	 * @since 1.10.0
+	 *
+	 * @param mixed $field Field value.
+	 * @return array<string,mixed>|null
+	 */
+	private function decode_request_field( $field ) {
+		if ( is_array( $field ) ) {
+			return $field;
+		}
+
+		if ( ! is_string( $field ) || '' === $field ) {
+			return null;
+		}
+
+		$decoded = json_decode( $field, true );
+		if ( JSON_ERROR_NONE !== json_last_error() || ! is_array( $decoded ) ) {
+			return null;
+		}
+
+		return $decoded;
+	}
+
+	/**
+	 * Encode a request field in the same shape it arrived in.
+	 *
+	 * @since 1.10.0
+	 *
+	 * @param mixed                $original Original field value.
+	 * @param array<string,mixed>  $data     Replacement data.
+	 * @return mixed
+	 */
+	private function encode_request_field( $original, $data ) {
+		if ( ! is_string( $original ) ) {
+			return $data;
+		}
+
+		$encoded = wp_json_encode( $data );
+		if ( ! is_string( $encoded ) ) {
+			return $original;
+		}
+
+		return $encoded;
 	}
 
 	/**

@@ -93,7 +93,7 @@ class Updater_Hooks_Test extends Updater_Test_Case {
 	}
 
 	/**
-	 * No server URL means no update hooks.
+	 * No server URL skips update checks and still hides the product from WordPress.org.
 	 *
 	 * @return void
 	 */
@@ -110,7 +110,9 @@ class Updater_Hooks_Test extends Updater_Test_Case {
 		$updater->register();
 
 		$this->assertFalse( $updater->enabled() );
-		$this->assertSame( array(), $GLOBALS['infinitum_test_hooks'] );
+		$hooks = array_column( $GLOBALS['infinitum_test_hooks'], 1 );
+		$this->assertSame( array( 'http_request_args' ), $hooks );
+		$this->assertNotContains( 'pre_set_site_transient_update_themes', $hooks );
 	}
 
 	/**
@@ -126,6 +128,8 @@ class Updater_Hooks_Test extends Updater_Test_Case {
 
 		$hooks = array_column( $GLOBALS['infinitum_test_hooks'], 1 );
 		$this->assertContains( 'pre_set_site_transient_update_themes', $hooks );
+		$this->assertContains( 'update_themes_store.example.com', $hooks );
+		$this->assertContains( 'http_request_args', $hooks );
 		$this->assertContains( 'upgrader_pre_download', $hooks );
 		$this->assertContains( 'upgrader_process_complete', $hooks );
 		$this->assertContains( 'load-update-core.php', $hooks );
@@ -240,11 +244,15 @@ class Updater_Hooks_Test extends Updater_Test_Case {
 	}
 
 	/**
-	 * A package URL that was not just issued by the server is refused.
+	 * A substituted package URL is ignored in favor of a fresh server URL.
 	 *
 	 * @return void
 	 */
-	public function test_pre_download_rejects_a_substituted_package_url() {
+	public function test_pre_download_ignores_a_substituted_package_url() {
+		$file = tempnam( sys_get_temp_dir(), 'infupd' );
+		file_put_contents( $file, 'infinitum-package' );
+		$GLOBALS['infinitum_test_download_result'] = $file;
+
 		list( $updater ) = $this->updater(
 			$this->theme_config(),
 			array(
@@ -264,9 +272,14 @@ class Updater_Hooks_Test extends Updater_Test_Case {
 			)
 		);
 
-		$this->assertInstanceOf( \WP_Error::class, $result );
-		$this->assertSame( 'infinitum_updater_package_mismatch', $result->get_error_code() );
-		$this->assertSame( array(), $GLOBALS['infinitum_test_downloads'] );
+		$this->assertSame( $file, $result );
+		$this->assertSame(
+			'https://store.example.com/wp-json/product-manager/v1/updates/download?slug=infinitum&token=download-token',
+			$GLOBALS['infinitum_test_downloads'][0]['url']
+		);
+		$this->assertStringNotContainsString( 'evil.example', $GLOBALS['infinitum_test_downloads'][0]['url'] );
+
+		unlink( $file );
 	}
 
 	/**
