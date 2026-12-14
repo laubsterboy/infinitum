@@ -27,7 +27,7 @@ if ( function_exists( 'apply_filters' ) ) {
 	 *
 	 * @since 1.10.0
 	 *
-	 * @param string $url Server base URL from INFINITUM_UPDATE_SERVER_URL, or empty.
+	 * @param string $url Production server URL, or INFINITUM_UPDATE_SERVER_URL when set.
 	 */
 	$infinitum_server_url = apply_filters( 'infinitum_update_server_url', $infinitum_server_url );
 }

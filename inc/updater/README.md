@@ -2,11 +2,11 @@
 
 Reusable WordPress update client for themes and plugins. It talks to a WooCommerce-backed Product Manager server and is the updater used by the Infinitum theme. Copy the `inc/updater` directory into another project when you are not ready to extract it into its own Composer package.
 
-Update checks are idle until a server URL is configured. They do not call the Product Manager, and they do not change the update screen, when that URL is missing or not allowed. Loading the module still removes the product from requests WordPress sends to `api.wordpress.org`.
+Update checks use the server URL from `config.php`. An empty or disallowed URL does not call the Product Manager and does not change the update screen. Loading the module still removes the product from requests WordPress sends to `api.wordpress.org`.
 
 ## Configure Infinitum
 
-Set the server base URL in `wp-config.php`:
+The default server base URL is `https://store.johnrussell.dev/wp-json/product-manager/v1`. Override it in `wp-config.php`:
 
 ```php
 define( 'INFINITUM_UPDATE_SERVER_URL', 'https://store.example.com/wp-json/product-manager/v1' );
@@ -24,7 +24,7 @@ The value is the REST base (`/wp-json/product-manager/v1`), not the check URL. D
 
 `style.css` also has `Update URI: https://store.johnrussell.dev/`. That host has to be the host of the server URL above. WordPress 5.8+ then calls `update_themes_store.johnrussell.dev` instead of trusting an `api.wordpress.org` result for this slug. For a store on another host, change both the header and the server URL together.
 
-Leave both the constant and the filter unset to disable update checks.
+Return an empty string from the constant or the filter to disable update checks.
 
 ### License key
 

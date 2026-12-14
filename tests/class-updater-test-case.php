@@ -65,7 +65,7 @@ abstract class Updater_Test_Case extends TestCase {
 			array(
 				'type'       => 'theme',
 				'slug'       => 'infinitum',
-				'version'    => '0.0.0infinitum',
+				'version'    => '0.0.0-infinitum',
 				'server_url' => 'https://store.example.com/wp-json/product-manager/v1',
 			),
 			$overrides

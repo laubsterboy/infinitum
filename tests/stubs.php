@@ -64,7 +64,7 @@ class Infinitum_Test_Theme {
 	 */
 	public function get( $header ) {
 		if ( 'Version' === $header ) {
-			return '0.0.0infinitum';
+			return '0.0.0-infinitum';
 		}
 
 		return '';

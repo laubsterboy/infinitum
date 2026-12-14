@@ -127,7 +127,7 @@ class WordPress_Core_Integration_Test extends Updater_Test_Case {
 					'themes' => array(
 						'infinitum'        => array(
 							'Name'    => 'Infinitum',
-							'Version' => '0.0.0infinitum',
+							'Version' => '0.0.0-infinitum',
 						),
 						'twentytwentyfive' => array(
 							'Name'    => 'Twenty Twenty-Five',

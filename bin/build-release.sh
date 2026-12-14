@@ -7,7 +7,7 @@
 #
 # Usage:
 #   bin/build-release.sh --version 1.10.0
-#   bin/build-release.sh --slug infinitum --version v1.10.0 --dev-version 0.0.0infinitum
+#   bin/build-release.sh --slug infinitum --version v1.10.0 --dev-version 0.0.0-infinitum
 #
 # Overrides, highest priority first: flags, then environment
 # (SLUG, VERSION, DEV_VERSION_PLACEHOLDER), then the defaults below.
@@ -20,7 +20,10 @@ source "${SCRIPT_DIR}/release-lib.sh"
 
 # ---------------------------------------------------------------------------
 # Config. Change DEFAULT_SLUG when copying this script to another project.
-# The dev placeholder defaults to 0.0.0<slug> when it is not set explicitly.
+# The dev placeholder defaults to 0.0.0-<slug> when it is not set explicitly.
+# The hyphen makes a SemVer pre-release such as 0.0.0-infinitum. Product
+# Manager accepts that version, and version_compare treats it as older
+# than a real release.
 # ---------------------------------------------------------------------------
 DEFAULT_SLUG="infinitum"
 
@@ -31,7 +34,7 @@ Usage: bin/build-release.sh --version VERSION [options]
 Options:
   --slug SLUG            WordPress theme or plugin slug (default: infinitum)
   --version VERSION      Release version. A leading v is stripped. Must be SemVer.
-  --dev-version TEXT     Placeholder to replace. Default: 0.0.0<slug>
+  --dev-version TEXT     Placeholder to replace. Default: 0.0.0-<slug>
   --root DIR             Project root. Default: the parent of bin/
   -h, --help             Show this help
 
@@ -94,7 +97,7 @@ VERSION="$(release_normalize_version "$VERSION")"
 release_assert_semver "$VERSION"
 
 if [[ -z "$DEV_VERSION" ]]; then
-  DEV_VERSION="0.0.0${SLUG}"
+  DEV_VERSION="0.0.0-${SLUG}"
 fi
 
 if [[ -z "$DEV_VERSION" ]]; then

@@ -114,7 +114,7 @@ class Theme {
 	 */
     protected function __construct() {
 		$this->textdomain = 'infinitum';
-		$this->version = '0.0.0infinitum';
+		$this->version = '0.0.0-infinitum';
 		$this->dir = trailingslashit(get_template_directory());
 		$this->uri = trailingslashit(get_template_directory_uri());
 
@@ -899,8 +899,10 @@ class Theme {
 	/**
 	 * Configure the Product Manager client updater.
 	 *
-	 * Update checks stay disabled until INFINITUM_UPDATE_SERVER_URL or the
-	 * infinitum_update_server_url filter provides a server URL.
+	 * The default server is https://store.johnrussell.dev/wp-json/product-manager/v1
+	 * from inc/updater/config.php. INFINITUM_UPDATE_SERVER_URL or the
+	 * infinitum_update_server_url filter replaces that URL. An empty string
+	 * disables update checks.
 	 *
 	 * @since 1.10.0
 	 *
