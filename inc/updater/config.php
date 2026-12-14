@@ -12,7 +12,7 @@
 
 defined( 'ABSPATH' ) || defined( 'PRODUCT_MANAGER_CLIENT_UPDATER_TESTING' ) || exit;
 
-$infinitum_server_url = '';
+$infinitum_server_url = 'https://store.johnrussell.dev/wp-json/product-manager/v1';
 if ( defined( 'INFINITUM_UPDATE_SERVER_URL' ) && is_string( INFINITUM_UPDATE_SERVER_URL ) ) {
 	$infinitum_server_url = INFINITUM_UPDATE_SERVER_URL;
 }
