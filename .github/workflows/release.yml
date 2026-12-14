@@ -102,7 +102,9 @@ jobs:
           git bundle create "$bundle" --all
           verify="$(git bundle verify "$bundle" 2>&1)"
           printf '%s\n' "$verify"
-          printf '%s\n' "$verify" | grep -q "complete history"
+          # Same pipefail/SIGPIPE hazard as find | grep -q: grep -q can exit
+          # before printf finishes writing, and the step fails on 141.
+          grep -q "complete history" <<<"$verify"
 
       - name: Upload release artifacts
         uses: actions/upload-artifact@v7

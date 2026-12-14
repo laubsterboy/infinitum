@@ -146,12 +146,15 @@ mkdir -p "$stage"
 echo "Staging ${SLUG} ${VERSION} from ${ROOT}"
 rsync -a --exclude-from="${ROOT}/.distignore" "${ROOT}/" "${stage}/"
 
-if find "$stage" -name .git -print | grep -q .; then
+# Do not pipe find into grep -q. Under pipefail, grep -q closes the pipe on
+# the first match, find dies with SIGPIPE (141), and a non-empty tree looks
+# empty. -print -quit stops after one hit and does not use a pipe.
+if [[ -n "$(find "$stage" -name .git -print -quit)" ]]; then
   echo "Refusing to package: a .git directory was staged. Keep /.git/ in .distignore." >&2
   exit 1
 fi
 
-if ! find "$stage" -type f | grep -q .; then
+if [[ -z "$(find "$stage" -type f -print -quit)" ]]; then
   echo "Staging directory is empty. Check .distignore." >&2
   exit 1
 fi
