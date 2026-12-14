@@ -24,6 +24,7 @@
 /.git/
 /.github/
 /.distignore
+/.wp-env/
 /bin/
 /build/
 /dist/
@@ -39,3 +40,4 @@ package*.json
 Thumbs.db
 .phpcs.cache
 .phpunit.cache
+.wp-env.json
