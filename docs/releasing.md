@@ -2,19 +2,21 @@
 
 Tagged builds replace the old Phing packaging (`build.xml`, `build.php`, and `phing-base.php`). The new flow is generic: copy `.distignore`, `bin/`, and `.github/workflows/release.yml` into another theme or plugin, then change the config blocks named below.
 
-The working tree stays on the dev placeholder `0.0.0infinitum`. The release version is written only into `build/<slug>/` and the files under `dist/`.
+The working tree stays on the dev placeholder `0.0.0-infinitum`. The release version is written only into `build/<slug>/` and the files under `dist/`.
+
+The hyphen is required. `0.0.0-infinitum` is a SemVer pre-release, so the Product Manager update server accepts a dev install and PHP `version_compare` treats it as older than a release. `0.0.0infinitum` is not a valid version and the server rejects it.
 
 ## What a build does
 
 1. Reads the version from a SemVer tag (`1.10.0` or `v1.10.0`) or from the workflow dispatch input.
 2. Copies the project into `build/<slug>/`, applying `.distignore`.
-3. Replaces `0.0.0<slug>` in staged `.php`, `.css`, `.js`, and `readme.txt` files.
+3. Replaces `0.0.0-<slug>` in staged `.php`, `.css`, `.js`, and `readme.txt` files.
 4. Writes `dist/<slug>-<version>.zip` so the archive extracts to `<slug>/...`.
 5. Writes `dist/<slug>-<version>.zip.sha256` in `sha256sum` format and checks it.
 6. Copies `build/<slug>/readme.txt` to `dist/<slug>-<version>-readme.txt` when that file exists.
 7. In GitHub Actions, also writes `dist/<slug>-<version>.bundle`, a full-history `git bundle --all`, and runs `git bundle verify`.
 
-`readme.txt` in this theme keeps a real Stable tag in source, so the copied readme is unchanged unless you put the `0.0.0infinitum` placeholder in it. WordPress reads the theme version from `style.css`, which is stamped.
+`readme.txt` in this theme keeps a real Stable tag in source, so the copied readme is unchanged unless you put the `0.0.0-infinitum` placeholder in it. WordPress reads the theme version from `style.css`, which is stamped.
 
 ## Config to change when copying
 
@@ -25,7 +27,7 @@ The working tree stays on the dev placeholder `0.0.0infinitum`. The release vers
 | `bin/sync-release-to-backup.sh` | `DEFAULT_SLUG` |
 | `.distignore` | Delete `/vendor/` only if Composer packages must ship |
 
-Leave the steps and scripts otherwise unchanged. CI passes `--slug` and `--dev-version` from the workflow `env:` block. A local run with no flags uses `DEFAULT_SLUG` and the placeholder `0.0.0<slug>`.
+Leave the steps and scripts otherwise unchanged. CI passes `--slug` and `--dev-version` from the workflow `env:` block. A local run with no flags uses `DEFAULT_SLUG` and the placeholder `0.0.0-<slug>`.
 
 `.distignore` is an rsync exclude list: a leading `/` anchors to the project root, and `#` starts a comment. It includes the old Phing exclusions (`.vscode/`, `vendor/`, `.dev.txt`, `.editorconfig`, `.gitattributes`, `.gitignore`, `.phpcs.xml.dist`, `composer.json`, `composer.lock`) plus `.git/`, `.github/`, `bin/`, `tests/`, `phpunit.xml*`, `node_modules/`, `package*.json`, `readme.md`, logs, `.DS_Store`, `Thumbs.db`, `build/`, `dist/`, and `docs/`.
 
@@ -47,7 +49,7 @@ git bundle create dist/infinitum-1.10.0.bundle --all
 git bundle verify dist/infinitum-1.10.0.bundle
 ```
 
-`style.css` in the repository must still say `Version: 0.0.0infinitum`. The copy inside the zip must say `Version: 1.10.0`. `build/` and `dist/` are gitignored.
+`style.css` in the repository must still say `Version: 0.0.0-infinitum`. The copy inside the zip must say `Version: 1.10.0`. `build/` and `dist/` are gitignored.
 
 Pass `--root` to try the same script against another checkout without copying it first.
 

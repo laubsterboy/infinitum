@@ -30,7 +30,7 @@ permissions:
 env:
   # --- config -------------------------------------------------------------
   SLUG: infinitum
-  DEV_VERSION_PLACEHOLDER: 0.0.0infinitum
+  DEV_VERSION_PLACEHOLDER: 0.0.0-infinitum
   # Paid theme in a public repository. "false" keeps the zip off the
   # GitHub Release page. A private repository can set this to "true".
   # The publish job still refuses when the repository is public.

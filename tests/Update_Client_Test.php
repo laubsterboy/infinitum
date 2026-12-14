@@ -50,7 +50,7 @@ class Update_Client_Test extends Updater_Test_Case {
 			array(
 				'slug'        => 'infinitum',
 				'type'        => 'theme',
-				'version'     => '0.0.0infinitum',
+				'version'     => '0.0.0-infinitum',
 				'wp_version'  => '6.7',
 				'php_version' => '8.2',
 				'site_url'    => 'https://customer-site.com',
