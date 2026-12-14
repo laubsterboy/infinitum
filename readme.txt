@@ -139,5 +139,5 @@ A clean and elegant starter theme, or framework, used to build beautiful website
 
 == Copyright ==
 
-Infinitum WordPress Theme, (C) 2023-2024 John Russell.
+Infinitum WordPress Theme, (C) 2023-2026 John Russell.
 Infinitum is distributed under the terms of the GNU GPL.

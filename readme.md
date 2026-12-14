@@ -17,4 +17,4 @@ The same filter is `infinitum_update_server_url`. Return an empty string from th
 This project is licensed under the GPL 3.0 or later
 
 ## Copyright
-© 2024 John Russell. All rights reserved.
+© 2026 John Russell. All rights reserved.
