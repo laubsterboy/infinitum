@@ -902,7 +902,8 @@ class Theme {
 	 * The default server is https://store.johnrussell.dev/wp-json/product-manager/v1
 	 * from inc/updater/config.php. INFINITUM_UPDATE_SERVER_URL or the
 	 * infinitum_update_server_url filter replaces that URL. An empty string
-	 * disables update checks.
+	 * disables update checks. Appearance → Infinitum Updates stores the
+	 * license. Update checks stay off until that license is valid.
 	 *
 	 * @since 1.10.0
 	 *

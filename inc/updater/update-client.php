@@ -35,6 +35,32 @@ class Update_Client {
 	private const USER_AGENT = 'WordPressClientUpdater/1';
 
 	/**
+	 * Minimum seconds between license revalidation during an update check.
+	 *
+	 * @var int
+	 */
+	public const LICENSE_RECHECK_TTL = 43200;
+
+	/**
+	 * License error codes the store returns as WP_Error JSON.
+	 *
+	 * `wppm_license_hostname_not_registered` is returned by the update check.
+	 * The others are returned by validation and by the update check.
+	 *
+	 * @var string[]
+	 */
+	public const LICENSE_ERROR_CODES = array(
+		'wppm_license_missing',
+		'wppm_license_invalid',
+		'wppm_license_expired',
+		'wppm_license_disabled',
+		'wppm_license_hostname_disabled',
+		'wppm_license_product_mismatch',
+		'wppm_license_site_limit_reached',
+		'wppm_license_hostname_not_registered',
+	);
+
+	/**
 	 * Request fields, in contract order. Nothing else is sent.
 	 *
 	 * @var string[]
@@ -71,6 +97,13 @@ class Update_Client {
 	private $cache;
 
 	/**
+	 * Stored license. Update checks do not run unless it is valid.
+	 *
+	 * @var License_Store
+	 */
+	private $licenses;
+
+	/**
 	 * Results already fetched during this request, keyed by cache key.
 	 *
 	 * Keeps the hostname filter and the transient filter from both calling
@@ -86,14 +119,16 @@ class Update_Client {
 	 *
 	 * @since 1.10.0
 	 *
-	 * @param Config       $config Updater settings.
-	 * @param Http_Client  $http   HTTP transport.
-	 * @param Update_Cache $cache  Response cache.
+	 * @param Config             $config   Updater settings.
+	 * @param Http_Client        $http     HTTP transport.
+	 * @param Update_Cache       $cache    Response cache.
+	 * @param License_Store|null $licenses License storage. Created when omitted.
 	 */
-	public function __construct( Config $config, Http_Client $http, Update_Cache $cache ) {
-		$this->config = $config;
-		$this->http   = $http;
-		$this->cache  = $cache;
+	public function __construct( Config $config, Http_Client $http, Update_Cache $cache, ?License_Store $licenses = null ) {
+		$this->config   = $config;
+		$this->http     = $http;
+		$this->cache    = $cache;
+		$this->licenses = $licenses instanceof License_Store ? $licenses : new License_Store( $config );
 	}
 
 	/**
@@ -147,9 +182,10 @@ class Update_Client {
 	 * Check for an update.
 	 *
 	 * Returns the normalized package on success, including when the remote
-	 * version is not newer. Returns null when the client is disabled, the
-	 * server cannot be reached, or the response is unusable. Failures are
-	 * cached briefly so wp-admin is not blocked on every request.
+	 * version is not newer. Returns null when the client is disabled, no
+	 * valid license is saved, the server cannot be reached, or the response
+	 * is unusable. A missing or invalid license does not contact the server.
+	 * Failures are cached briefly so wp-admin is not blocked on every request.
 	 *
 	 * @since 1.10.0
 	 *
@@ -167,7 +203,16 @@ class Update_Client {
 			return null;
 		}
 
-		$license   = $this->resolve_license_key();
+		$record = $this->licenses->read();
+		if ( ! $this->licenses->grants_updates( $record ) ) {
+			return null;
+		}
+
+		$license = $this->resolve_license_key( $record );
+		if ( '' === $license ) {
+			return null;
+		}
+
 		$cache_key = $this->cache_key( $environment, $license );
 		if ( ! $force && array_key_exists( $cache_key, $this->cycle ) ) {
 			return $this->cycle[ $cache_key ];
@@ -185,6 +230,18 @@ class Update_Client {
 					$this->cycle[ $cache_key ] = null;
 					return null;
 				}
+			}
+		}
+
+		if ( $this->licenses->recheck_due( $record, self::LICENSE_RECHECK_TTL ) ) {
+			if ( ! $this->refresh_stored_license( $record, $environment ) ) {
+				return null;
+			}
+
+			$record  = $this->licenses->read();
+			$license = $this->resolve_license_key( $record );
+			if ( '' === $license ) {
+				return null;
 			}
 		}
 
@@ -379,7 +436,15 @@ class Update_Client {
 			return null;
 		}
 
-		if ( 200 !== (int) $response['code'] || ! is_string( $response['body'] ) ) {
+		if ( 200 !== (int) $response['code'] ) {
+			$failure = $this->license_error_from_response( $response, $license );
+			if ( null !== $failure ) {
+				$this->licenses->record_update_error( $failure );
+			}
+			return null;
+		}
+
+		if ( ! is_string( $response['body'] ) ) {
 			return null;
 		}
 
@@ -437,7 +502,7 @@ class Update_Client {
 	 *
 	 * @return string
 	 */
-	private function resolve_license_key() {
+	private function resolve_license_key( $record = null ) {
 		$key = $this->config->license_key();
 
 		if ( is_object( $key ) || is_array( $key ) ) {
@@ -450,16 +515,28 @@ class Update_Client {
 		}
 
 		if ( ! is_string( $key ) ) {
-			return '';
+			$key = '';
+		} else {
+			$key = str_replace( array( "\r", "\n", "\0" ), '', $key );
+			$key = trim( $key );
+			if ( strlen( $key ) > 255 ) {
+				$key = '';
+			}
 		}
 
-		$key = str_replace( array( "\r", "\n", "\0" ), '', $key );
-		$key = trim( $key );
-		if ( strlen( $key ) > 255 ) {
-			return '';
+		if ( '' !== $key ) {
+			return $key;
 		}
 
-		return $key;
+		if ( ! is_array( $record ) ) {
+			$record = $this->licenses->read();
+		}
+
+		if ( is_array( $record ) && isset( $record['key'] ) && is_string( $record['key'] ) ) {
+			return $record['key'];
+		}
+
+		return '';
 	}
 
 	/**
@@ -540,12 +617,359 @@ class Update_Client {
 	 * @return string
 	 */
 	private function check_endpoint( $allow_insecure ) {
+		return $this->endpoint( '/updates/check', $allow_insecure );
+	}
+
+	/**
+	 * Validate a license key with POST {server}/licenses/validate.
+	 *
+	 * The key is sent only in the JSON body, and only over HTTPS unless the
+	 * local insecure opt-in is on. Transport failures return answered=false
+	 * and do not include the key in the result.
+	 *
+	 * @since 1.10.0
+	 *
+	 * @param string $key         License key.
+	 * @param array  $environment Runtime values. site_url should be home_url().
+	 * @return array<string,mixed>
+	 */
+	public function validate_license( $key, array $environment ) {
+		return $this->post_license( '/licenses/validate', $key, $environment, true );
+	}
+
+	/**
+	 * Free this site's license slot with POST {server}/licenses/deactivate.
+	 *
+	 * @since 1.10.0
+	 *
+	 * @param string $key         License key.
+	 * @param array  $environment Runtime values. site_url should be home_url().
+	 * @return array<string,mixed>
+	 */
+	public function deactivate_license( $key, array $environment ) {
+		return $this->post_license( '/licenses/deactivate', $key, $environment, false );
+	}
+
+	/**
+	 * Revalidate a stored license before an update check.
+	 *
+	 * A timeout leaves the previous grant in place. A license error revokes it.
+	 *
+	 * @since 1.10.0
+	 *
+	 * @param array<string,mixed> $record      Stored license.
+	 * @param array<string,mixed> $environment Runtime values.
+	 * @return bool Whether updates may continue.
+	 */
+	private function refresh_stored_license( array $record, array $environment ) {
+		$key = isset( $record['key'] ) && is_string( $record['key'] ) ? $record['key'] : '';
+		if ( '' === $key ) {
+			return false;
+		}
+
+		$result = $this->validate_license( $key, $environment );
+		if ( empty( $result['answered'] ) ) {
+			return true;
+		}
+
+		$this->licenses->save_result( $key, $result, empty( $result['valid'] ) );
+
+		return ! empty( $result['valid'] );
+	}
+
+	/**
+	 * POST a license request and interpret the JSON body.
+	 *
+	 * @since 1.10.0
+	 *
+	 * @param string               $path            Path beginning with a slash.
+	 * @param string               $key             License key.
+	 * @param array<string,mixed>  $environment     Runtime values.
+	 * @param bool                 $include_version Whether to send the installed version.
+	 * @return array<string,mixed>
+	 */
+	private function post_license( $path, $key, array $environment, $include_version ) {
+		$result = $this->empty_license_result();
+		if ( ! is_string( $key ) || '' === $key ) {
+			return $result;
+		}
+
+		$allow    = ! empty( $environment['allow_insecure'] );
+		$endpoint = $this->endpoint( $path, $allow );
+		if ( '' === $endpoint ) {
+			$result['code'] = 'insecure_url';
+			return $result;
+		}
+
+		$site_url = isset( $environment['site_url'] ) && is_string( $environment['site_url'] ) ? $environment['site_url'] : '';
+		$payload  = array(
+			'license_key' => $key,
+			'slug'        => $this->config->slug(),
+			'type'        => $this->config->type(),
+			'site_url'    => $this->site_url_value( $site_url ),
+		);
+		if ( $include_version && '' !== $this->config->version() ) {
+			$payload['version'] = $this->config->version();
+		}
+
+		try {
+			$response = $this->http->post_json( $endpoint, $payload, $this->config->timeout(), self::USER_AGENT );
+		} catch ( \Throwable $unused ) {
+			unset( $unused );
+			return $result;
+		}
+
+		if ( ! is_array( $response ) || ! isset( $response['code'], $response['body'] ) || ! is_string( $response['body'] ) ) {
+			return $result;
+		}
+
+		if ( strlen( $response['body'] ) > self::MAX_BODY_BYTES ) {
+			return $result;
+		}
+
+		$data = json_decode( $response['body'], true, 8 );
+		if ( JSON_ERROR_NONE !== json_last_error() || ! is_array( $data ) ) {
+			return $result;
+		}
+
+		if ( ! $include_version ) {
+			$result['answered']    = true;
+			$result['deactivated'] = 200 === (int) $response['code'] && ! empty( $data['deactivated'] );
+			return $result;
+		}
+
+		return $this->interpret_validation( $data, (int) $response['code'], $key );
+	}
+
+	/**
+	 * Turn a validation body into a result that can be stored.
+	 *
+	 * @since 1.10.0
+	 *
+	 * @param array<string,mixed> $data      Decoded JSON.
+	 * @param int                 $http_code HTTP status.
+	 * @param string              $key       License key, used only to strip it from the message.
+	 * @return array<string,mixed>
+	 */
+	private function interpret_validation( array $data, $http_code, $key ) {
+		if ( 200 === $http_code && ! empty( $data['valid'] ) ) {
+			$license = isset( $data['license'] ) && is_array( $data['license'] ) ? $data['license'] : array();
+			if ( isset( $license['product'] ) && is_string( $license['product'] ) && '' !== $license['product'] && $license['product'] !== $this->config->slug() ) {
+				return array(
+					'answered'    => true,
+					'valid'       => false,
+					'code'        => 'wppm_license_product_mismatch',
+					'status'      => 'product_mismatch',
+					'expires_at'  => null,
+					'message'     => '',
+					'deactivated' => false,
+				);
+			}
+
+			$status = 'active';
+			if ( isset( $license['status'] ) && is_string( $license['status'] ) && preg_match( '/^[a-z0-9_-]{1,40}$/', $license['status'] ) ) {
+				$status = $license['status'];
+			}
+
+			$code = 'wppm_license_valid';
+			if ( isset( $data['code'] ) && is_string( $data['code'] ) && preg_match( '/^[a-z0-9_]{1,80}$/', $data['code'] ) ) {
+				$code = $data['code'];
+			}
+
+			$expires = null;
+			if ( isset( $license['expires_at'] ) && null !== $license['expires_at'] ) {
+				$expires = $this->iso8601( $license['expires_at'] );
+			}
+
+			return array(
+				'answered'    => true,
+				'valid'       => true,
+				'code'        => $code,
+				'status'      => $status,
+				'expires_at'  => $expires,
+				'message'     => $this->safe_license_message( isset( $data['message'] ) ? $data['message'] : '', $key ),
+				'deactivated' => false,
+			);
+		}
+
+		$error_code = isset( $data['code'] ) && is_string( $data['code'] ) ? $data['code'] : '';
+		if ( $this->is_license_error_code( $error_code ) ) {
+			return array(
+				'answered'    => true,
+				'valid'       => false,
+				'code'        => $error_code,
+				'status'      => $this->status_for_license_code( $error_code ),
+				'expires_at'  => null,
+				'message'     => $this->safe_license_message( isset( $data['message'] ) ? $data['message'] : '', $key ),
+				'deactivated' => false,
+			);
+		}
+
+		return $this->empty_license_result();
+	}
+
+	/**
+	 * Read a license error from a non-200 update-check response.
+	 *
+	 * @since 1.10.0
+	 *
+	 * @param array<string,mixed> $response HTTP response with code and body.
+	 * @param string              $key      License key, used only to strip it from the message.
+	 * @return array<string,mixed>|null
+	 */
+	private function license_error_from_response( array $response, $key ) {
+		if ( ! isset( $response['body'] ) || ! is_string( $response['body'] ) || '' === $response['body'] ) {
+			return null;
+		}
+
+		if ( strlen( $response['body'] ) > self::MAX_BODY_BYTES ) {
+			return null;
+		}
+
+		$data = json_decode( $response['body'], true, 8 );
+		if ( JSON_ERROR_NONE !== json_last_error() || ! is_array( $data ) ) {
+			return null;
+		}
+
+		$code = isset( $data['code'] ) && is_string( $data['code'] ) ? $data['code'] : '';
+		if ( ! $this->is_license_error_code( $code ) ) {
+			return null;
+		}
+
+		return array(
+			'answered'    => true,
+			'valid'       => false,
+			'code'        => $code,
+			'status'      => $this->status_for_license_code( $code ),
+			'expires_at'  => null,
+			'message'     => $this->safe_license_message( isset( $data['message'] ) ? $data['message'] : '', $key ),
+			'deactivated' => false,
+		);
+	}
+
+	/**
+	 * Whether a code is one of the store's license errors.
+	 *
+	 * @since 1.10.0
+	 *
+	 * @param string $code Error code.
+	 * @return bool
+	 */
+	private function is_license_error_code( $code ) {
+		return is_string( $code ) && in_array( $code, self::LICENSE_ERROR_CODES, true );
+	}
+
+	/**
+	 * Stable status token stored for a license error code.
+	 *
+	 * @since 1.10.0
+	 *
+	 * @param string $code Error code.
+	 * @return string
+	 */
+	private function status_for_license_code( $code ) {
+		$map = array(
+			'wppm_license_missing'                 => 'missing',
+			'wppm_license_invalid'                 => 'invalid',
+			'wppm_license_expired'                 => 'expired',
+			'wppm_license_disabled'                => 'disabled',
+			'wppm_license_hostname_disabled'       => 'hostname_disabled',
+			'wppm_license_product_mismatch'        => 'product_mismatch',
+			'wppm_license_site_limit_reached'      => 'site_limit_reached',
+			'wppm_license_hostname_not_registered' => 'hostname_not_registered',
+		);
+
+		return isset( $map[ $code ] ) ? $map[ $code ] : 'invalid';
+	}
+
+	/**
+	 * Empty license result used for timeouts and unusable responses.
+	 *
+	 * @since 1.10.0
+	 *
+	 * @return array<string,mixed>
+	 */
+	private function empty_license_result() {
+		return array(
+			'answered'    => false,
+			'valid'       => false,
+			'code'        => '',
+			'status'      => '',
+			'expires_at'  => null,
+			'message'     => '',
+			'deactivated' => false,
+		);
+	}
+
+	/**
+	 * Absolute API URL, or an empty string when the server URL is not allowed.
+	 *
+	 * Plain HTTP is rejected unless the local opt-in is on, so a license key
+	 * is never posted to an http URL by accident.
+	 *
+	 * @since 1.10.0
+	 *
+	 * @param string $path           Path beginning with a slash.
+	 * @param bool   $allow_insecure Whether plain HTTP is allowed.
+	 * @return string
+	 */
+	private function endpoint( $path, $allow_insecure ) {
 		$parts = $this->url_parts( $this->config->server_url(), false );
 		if ( null === $parts || ! $this->scheme_allowed( $parts['scheme'], $allow_insecure ) ) {
 			return '';
 		}
 
-		return $this->untrailing_slash( $this->config->server_url() ) . '/updates/check';
+		if ( ! is_string( $path ) || 1 !== preg_match( '#^/[a-z0-9/_-]+$#', $path ) ) {
+			return '';
+		}
+
+		return $this->untrailing_slash( $this->config->server_url() ) . $path;
+	}
+
+	/**
+	 * Normalize an ISO-8601 UTC timestamp, or return null.
+	 *
+	 * @since 1.10.0
+	 *
+	 * @param mixed $value Raw expires_at value.
+	 * @return string|null
+	 */
+	private function iso8601( $value ) {
+		if ( ! is_string( $value ) ) {
+			return null;
+		}
+
+		$value = trim( $value );
+		if ( 1 !== preg_match( '/^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(?:\.[0-9]{1,6})?(?:Z|[+-][0-9]{2}:[0-9]{2})$/', $value ) ) {
+			return null;
+		}
+
+		try {
+			$date = new \DateTimeImmutable( $value );
+		} catch ( \Exception $unused ) {
+			unset( $unused );
+			return null;
+		}
+
+		return $date->setTimezone( new \DateTimeZone( 'UTC' ) )->format( 'Y-m-d\TH:i:s\Z' );
+	}
+
+	/**
+	 * Single-line message with the license key removed.
+	 *
+	 * @since 1.10.0
+	 *
+	 * @param mixed  $message Raw message.
+	 * @param string $key     License key to strip.
+	 * @return string
+	 */
+	private function safe_license_message( $message, $key ) {
+		$text = $this->single_line( $message, 300 );
+		if ( is_string( $key ) && strlen( $key ) >= 4 && '' !== $text ) {
+			$text = str_replace( $key, '********', $text );
+		}
+
+		return $text;
 	}
 
 	/**

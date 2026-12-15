@@ -7,6 +7,8 @@
 
 namespace ProductManager\ClientUpdater\Tests;
 
+use ProductManager\ClientUpdater\V1\Config;
+use ProductManager\ClientUpdater\V1\License_Store;
 use ProductManager\ClientUpdater\V1\Update_Client;
 use ProductManager\ClientUpdater\V1\Updater;
 use PHPUnit\Framework\TestCase;
@@ -34,6 +36,50 @@ abstract class Updater_Test_Case extends TestCase {
 		$GLOBALS['infinitum_test_download_result']     = '';
 		$GLOBALS['infinitum_test_deleted_files']       = array();
 		$GLOBALS['infinitum_test_installing']          = false;
+		$GLOBALS['infinitum_test_options']             = array();
+		$GLOBALS['infinitum_test_transients']          = array();
+		$GLOBALS['infinitum_test_user_meta']           = array();
+		$GLOBALS['infinitum_test_hook_callbacks']      = array();
+		$GLOBALS['infinitum_test_admin_pages']         = array();
+		$GLOBALS['infinitum_test_redirects']           = array();
+		$GLOBALS['infinitum_test_caps']                = array();
+		$_POST = array();
+		$_GET  = array();
+		unset( $GLOBALS['pagenow'] );
+	}
+
+	/**
+	 * Store a valid license for a product configuration.
+	 *
+	 * A string license_key in the config is the saved key. Otherwise the
+	 * placeholder test key is saved. Callbacks are left for request time.
+	 *
+	 * @param array<string,mixed> $config Product configuration.
+	 * @param string|null         $key    Key to store.
+	 * @return License_Store
+	 */
+	protected function seed_valid_license( array $config, $key = null ) {
+		$store = new License_Store( Config::from_array( $config ) );
+		if ( null === $key ) {
+			$key = ( isset( $config['license_key'] ) && is_string( $config['license_key'] ) && '' !== $config['license_key'] )
+				? $config['license_key']
+				: 'test-license-key';
+		}
+
+		$store->save_result(
+			$key,
+			array(
+				'valid'      => true,
+				'code'       => 'wppm_license_valid',
+				'status'     => 'active',
+				'expires_at' => null,
+				'message'    => 'License is valid. Updates are enabled.',
+				'checked_at' => time(),
+			),
+			false
+		);
+
+		return $store;
 	}
 
 	/**
@@ -147,14 +193,34 @@ abstract class Updater_Test_Case extends TestCase {
 	 *
 	 * @param array<string, mixed>    $config   Updater settings.
 	 * @param array{code:int,body:string}|null $response Scripted response.
-	 * @return array{0:Update_Client,1:Fake_Http_Client,2:Memory_Update_Cache}
+	 * @param bool                    $licensed Whether to save a valid license first.
+	 * @return array{0:Update_Client,1:Fake_Http_Client,2:Memory_Update_Cache,3:License_Store}
 	 */
-	protected function client( array $config, $response ) {
+	protected function client( array $config, $response, $licensed = true ) {
 		$http           = new Fake_Http_Client();
 		$cache          = new Memory_Update_Cache();
 		$http->response = $response;
+		$parsed         = Config::from_array( $config );
+		$store          = new License_Store( $parsed );
+		if ( $licensed ) {
+			$key = ( isset( $config['license_key'] ) && is_string( $config['license_key'] ) && '' !== $config['license_key'] )
+				? $config['license_key']
+				: 'test-license-key';
+			$store->save_result(
+				$key,
+				array(
+					'valid'      => true,
+					'code'       => 'wppm_license_valid',
+					'status'     => 'active',
+					'expires_at' => null,
+					'message'    => 'License is valid. Updates are enabled.',
+					'checked_at' => time(),
+				),
+				false
+			);
+		}
 
-		return array( new Update_Client( \ProductManager\ClientUpdater\V1\Config::from_array( $config ), $http, $cache ), $http, $cache );
+		return array( new Update_Client( $parsed, $http, $cache, $store ), $http, $cache, $store );
 	}
 
 	/**
@@ -163,13 +229,17 @@ abstract class Updater_Test_Case extends TestCase {
 	 * @param array<string, mixed> $config   Updater settings.
 	 * @param array{code:int,body:string}|null $response Scripted response.
 	 * @param array<string, mixed> $environment Runtime values.
+	 * @param bool                 $licensed   Whether to save a valid license first.
 	 * @return array{0:Updater,1:Fake_Http_Client,2:Memory_Update_Cache}
 	 */
-	protected function updater( array $config, $response, array $environment = array() ) {
+	protected function updater( array $config, $response, array $environment = array(), $licensed = true ) {
 		$http           = new Fake_Http_Client();
 		$cache          = new Memory_Update_Cache();
 		$http->response = $response;
 		$environment    = $this->environment( $environment );
+		if ( $licensed ) {
+			$this->seed_valid_license( $config );
+		}
 
 		$updater = new Updater(
 			$config,

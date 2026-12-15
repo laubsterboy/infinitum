@@ -47,6 +47,13 @@ class Updater {
 	private $environment_provider;
 
 	/**
+	 * License screen. Remote calls happen only when the form is submitted.
+	 *
+	 * @var License_Admin
+	 */
+	private $admin;
+
+	/**
 	 * Whether hooks have been added.
 	 *
 	 * @var bool
@@ -68,15 +75,26 @@ class Updater {
 	 */
 	public function __construct( array $config, ?Http_Client $http = null, ?Update_Cache $cache = null, $environment_provider = null ) {
 		$this->config = Config::from_array( $config );
+		$licenses     = new License_Store( $this->config );
 		$this->client = new Update_Client(
 			$this->config,
 			$http ? $http : new WordPress_Http_Client(),
-			$cache ? $cache : new WordPress_Update_Cache()
+			$cache ? $cache : new WordPress_Update_Cache(),
+			$licenses
 		);
 
 		if ( is_callable( $environment_provider ) && ! is_string( $environment_provider ) ) {
 			$this->environment_provider = $environment_provider;
 		}
+
+		$this->admin = new License_Admin(
+			$this->config,
+			$this->client,
+			$licenses,
+			function () {
+				return $this->environment();
+			}
+		);
 	}
 
 	/**
@@ -120,6 +138,7 @@ class Updater {
 
 		if ( $this->config->valid() ) {
 			add_filter( 'http_request_args', array( $this, 'filter_wordpress_org_request' ), 10, 2 );
+			$this->admin->register();
 		}
 
 		if ( ! $this->enabled() ) {
@@ -905,7 +924,12 @@ class Updater {
 			}
 		}
 
-		$site_url   = function_exists( 'site_url' ) ? (string) site_url() : '';
+		$site_url = '';
+		if ( function_exists( 'home_url' ) ) {
+			$site_url = (string) home_url();
+		} elseif ( function_exists( 'site_url' ) ) {
+			$site_url = (string) site_url();
+		}
 		$wp_version = function_exists( 'get_bloginfo' ) ? (string) get_bloginfo( 'version' ) : '';
 
 		return array(

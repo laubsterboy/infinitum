@@ -95,7 +95,10 @@ class Update_Client_Test extends Updater_Test_Case {
 	}
 
 	/**
-	 * A throwing license callback becomes an empty key instead of a fatal error.
+	 * A throwing license callback does not contact the store or escape.
+	 *
+	 * The callback is the configured key source. When it fails there is no
+	 * key to send, so the update check is skipped.
 	 *
 	 * @return void
 	 */
@@ -116,8 +119,8 @@ class Update_Client_Test extends Updater_Test_Case {
 
 		$package = $client->check( $this->environment() );
 
-		$this->assertIsArray( $package );
-		$this->assertSame( '', $http->requests[0]['payload']['license_key'] );
+		$this->assertNull( $package );
+		$this->assertSame( array(), $http->requests );
 	}
 
 	/**

@@ -11,7 +11,7 @@ Infinitum checks for theme updates through the Product Manager client in `inc/up
 define( 'INFINITUM_UPDATE_SERVER_URL', 'https://store.example.com/wp-json/product-manager/v1' );
 ```
 
-The same filter is `infinitum_update_server_url`. Return an empty string from the constant or the filter to disable checks. The server host must match the `Update URI` in `style.css` (`https://store.johnrussell.dev/`) so WordPress routes the theme through that store and Infinitum is left out of requests to WordPress.org. An optional license key can be set with `INFINITUM_UPDATE_LICENSE_KEY` or the `infinitum_update_license_key` filter. It is sent only in the JSON body of the update check. See `inc/updater/README.md`. Infinitum's constants and filters live only in `inc/updater/config.php`; the rest of that directory is a generic drop-in.
+The same filter is `infinitum_update_server_url`. Return an empty string from the constant or the filter to disable checks. The server host must match the `Update URI` in `style.css` (`https://store.johnrussell.dev/`) so WordPress routes the theme through that store and Infinitum is left out of requests to WordPress.org. Updates stay off until a license is saved under Appearance → Infinitum Updates. The key is sent only in the JSON body of the license and update requests. `INFINITUM_UPDATE_LICENSE_KEY` or the `infinitum_update_license_key` filter can replace that saved key. See `inc/updater/README.md`. Infinitum's constants and filters live only in `inc/updater/config.php`; the rest of that directory is a generic drop-in.
 
 ## License
 This project is licensed under the GPL 3.0 or later

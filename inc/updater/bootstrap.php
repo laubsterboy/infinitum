@@ -19,6 +19,8 @@ if ( ! class_exists( '\ProductManager\ClientUpdater\V1\Updater', false ) ) {
 	require_once __DIR__ . '/wordpress-http-client.php';
 	require_once __DIR__ . '/update-cache.php';
 	require_once __DIR__ . '/wordpress-update-cache.php';
+	require_once __DIR__ . '/license-store.php';
 	require_once __DIR__ . '/update-client.php';
+	require_once __DIR__ . '/license-admin.php';
 	require_once __DIR__ . '/updater.php';
 }

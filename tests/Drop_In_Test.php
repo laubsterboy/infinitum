@@ -76,6 +76,26 @@ class Drop_In_Test extends Updater_Test_Case {
 			),
 		);
 
+		$this->seed_valid_license( $this->theme_config( array( 'server_url' => $server ) ) );
+		$this->seed_valid_license(
+			$this->plugin_config(
+				array(
+					'slug'       => 'alpha-plugin',
+					'basename'   => 'alpha-plugin/alpha-plugin.php',
+					'server_url' => $server,
+				)
+			)
+		);
+		$this->seed_valid_license(
+			$this->plugin_config(
+				array(
+					'slug'       => 'beta-plugin',
+					'basename'   => 'beta-plugin/beta-plugin.php',
+					'server_url' => $server,
+				)
+			)
+		);
+
 		$theme = new Updater(
 			$this->theme_config(
 				array(

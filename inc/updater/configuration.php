@@ -133,6 +133,20 @@ class Config {
 	private $hook_prefix = '';
 
 	/**
+	 * Product name shown on the Updates screen.
+	 *
+	 * @var string
+	 */
+	private $name = '';
+
+	/**
+	 * Whether to register the Updates admin screen.
+	 *
+	 * @var bool
+	 */
+	private $license_page = true;
+
+	/**
 	 * Whether type, slug, version, and plugin basename are usable.
 	 *
 	 * @var bool
@@ -200,6 +214,17 @@ class Config {
 
 		if ( isset( $config['hook_prefix'] ) && is_string( $config['hook_prefix'] ) && preg_match( '/^[a-z][a-z0-9_]{0,40}$/', $config['hook_prefix'] ) ) {
 			$parsed->hook_prefix = $config['hook_prefix'];
+		}
+
+		if ( isset( $config['name'] ) && is_string( $config['name'] ) ) {
+			$name = trim( $config['name'] );
+			if ( preg_match( '/^[A-Za-z0-9][A-Za-z0-9 ._\'-]{0,80}$/', $name ) ) {
+				$parsed->name = $name;
+			}
+		}
+
+		if ( array_key_exists( 'license_page', $config ) && is_bool( $config['license_page'] ) ) {
+			$parsed->license_page = $config['license_page'];
 		}
 
 		$identity_ok = '' !== $parsed->type && '' !== $parsed->slug && '' !== $parsed->version;
@@ -387,6 +412,61 @@ class Config {
 	 */
 	public function hook_prefix() {
 		return $this->hook_prefix;
+	}
+
+	/**
+	 * Product name for the Updates screen.
+	 *
+	 * A missing name is the slug with separators turned into spaces.
+	 *
+	 * @since 1.10.0
+	 *
+	 * @return string
+	 */
+	public function name() {
+		if ( '' !== $this->name ) {
+			return $this->name;
+		}
+
+		return ucwords( str_replace( array( '-', '_' ), ' ', $this->slug ) );
+	}
+
+	/**
+	 * Whether the Updates admin screen should be registered.
+	 *
+	 * When this is false the product renders the form itself with
+	 * do_action( $config->license_form_hook() ).
+	 *
+	 * @since 1.10.0
+	 *
+	 * @return bool
+	 */
+	public function license_page() {
+		return $this->license_page;
+	}
+
+	/**
+	 * Action that prints the license form.
+	 *
+	 * With hook_prefix `infinitum_updater` the action is
+	 * `infinitum_updater_license_form`. Without a prefix the slug is used,
+	 * so `my-plugin` becomes `my_plugin_updater_license_form`.
+	 *
+	 * @since 1.10.0
+	 *
+	 * @return string
+	 */
+	public function license_form_hook() {
+		if ( '' !== $this->hook_prefix ) {
+			return $this->hook_prefix . '_license_form';
+		}
+
+		$slug = str_replace( '-', '_', $this->slug );
+		if ( '' === $slug ) {
+			return '';
+		}
+
+		return $slug . '_updater_license_form';
 	}
 
 	/**

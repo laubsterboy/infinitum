@@ -95,6 +95,9 @@ class Updater_Hooks_Test extends Updater_Test_Case {
 	/**
 	 * No server URL skips update checks and still hides the product from WordPress.org.
 	 *
+	 * The license screen stays available so a key can be entered once a server
+	 * URL is configured. Update transients are not hooked.
+	 *
 	 * @return void
 	 */
 	public function test_register_is_a_noop_without_a_server() {
@@ -111,8 +114,11 @@ class Updater_Hooks_Test extends Updater_Test_Case {
 
 		$this->assertFalse( $updater->enabled() );
 		$hooks = array_column( $GLOBALS['infinitum_test_hooks'], 1 );
-		$this->assertSame( array( 'http_request_args' ), $hooks );
+		$this->assertContains( 'http_request_args', $hooks );
+		$this->assertContains( 'admin_menu', $hooks );
+		$this->assertContains( 'infinitum_updater_license_form', $hooks );
 		$this->assertNotContains( 'pre_set_site_transient_update_themes', $hooks );
+		$this->assertNotContains( 'update_themes_', $hooks );
 	}
 
 	/**
