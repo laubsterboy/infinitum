@@ -28,17 +28,35 @@ Return an empty string from the constant or the filter to disable update checks.
 
 ### License key
 
-The key is optional. Phase 2 licensing can supply it without changing the updater. A string is sent as-is. A closure, invokable object, or array callback is called at check time. Strings are never treated as function names.
+Update checks do not contact the store until a license has been validated and saved. The key is a credential. It is stored in an option that does not autoload, it is never written to logs, query strings, the User-Agent, or cache keys, and it is never sent over plain HTTP unless the insecure-URL opt-in below is on. Strings passed as a key are never treated as function names. A closure, invokable object, or array callback is called at check time.
+
+By default the updater adds an **{Product name} Updates** screen. Themes register it under Appearance. Plugins register it under Settings. Both require `manage_options`. The screen has a license key field and a Save button. Saving sends `POST {server}/licenses/validate` with `license_key`, `slug`, `type`, `site_url` (`home_url()`, so the store can derive the hostname), and `version`.
+
+A valid key shows "Saved. Updates are enabled." When the server includes an expiry, the screen shows that date. A lifetime license has no expiry. The saved key is then masked (the last four characters, or fully masked when it is shorter) with Change and Remove links. Change is a normal link, so the field can be replaced without JavaScript. Server errors are shown as returned, for example "License key is invalid", expired, disabled, or the site limit. The result sits in an `aria-live="polite"` region. A timeout shows a short message and leaves the previous license in place. The page still renders.
+
+Remove sends `POST {server}/licenses/deactivate` so the store can free this site's slot, then deletes the saved license even if that call fails or the server cannot be reached.
+
+While the saved license is valid, `POST {server}/updates/check` includes `license_key` and `site_url` with the existing fields. If that response is a license error (`wppm_license_missing`, `wppm_license_invalid`, `wppm_license_expired`, `wppm_license_disabled`, `wppm_license_hostname_disabled`, `wppm_license_product_mismatch`, `wppm_license_site_limit_reached`, or `wppm_license_hostname_not_registered`), the new status is saved and a dismissible admin notice links to the Updates screen. Dismiss works from a normal link as well as from WordPress's notice script. A valid license is rechecked at most every 12 hours, and only together with an update check. Opening wp-admin does not call the store.
+
+Set `license_page` to `false` when the product already has a settings screen. The submenu is not registered. The updater still hooks an action the product calls where the form should appear:
+
+```php
+do_action( 'infinitum_updater_license_form' );
+```
+
+The hook name is `{hook_prefix}_license_form`. Infinitum's prefix is `infinitum_updater`, which is why the action above is `infinitum_updater_license_form`. When `hook_prefix` is empty the hook is `{slug}_updater_license_form`, and hyphens in the slug become underscores (`my-plugin` becomes `my_plugin_updater_license_form`). That action prints the same form, result messages, and save/remove handling as the Updates screen.
+
+`INFINITUM_UPDATE_LICENSE_KEY` and the `infinitum_update_license_key` filter can replace the saved key in the request body. Return an empty string to send the key from the Updates screen. A constant or filter by itself does not turn update checks on. The license still has to be validated and saved first.
 
 ```php
 define( 'INFINITUM_UPDATE_LICENSE_KEY', 'your-license-key' );
 
 add_filter( 'infinitum_update_license_key', function () {
-	return (string) get_option( 'infinitum_license_key', '' );
+	return '';
 } );
 ```
 
-The key and the site URL are sent only in the JSON body of `POST {server}/updates/check`. They are not added to query strings, the User-Agent, or cache keys. The check does not follow redirects, so the body is not forwarded to another host. The User-Agent is the fixed string `WordPressClientUpdater/1`.
+The key and the site URL are sent only in the JSON body. The check does not follow redirects, so the body is not forwarded to another host. The User-Agent is the fixed string `WordPressClientUpdater/1`.
 
 ### Local HTTP
 
@@ -54,21 +72,21 @@ Either one is enough. This does not disable TLS verification.
 
 ## What the client does
 
-On a normal WordPress update check it sends:
+On a normal WordPress update check, and only when a valid license is saved, it sends:
 
 ```json
 {
   "slug": "infinitum",
   "type": "theme",
-  "version": "1.0.0",
+  "version": "0.0.0-infinitum",
   "wp_version": "6.7",
   "php_version": "8.2.12",
   "site_url": "https://customer-site.com",
-  "license_key": ""
+  "license_key": "the-saved-key"
 }
 ```
 
-Those are the only fields. A successful response is turned into the theme or plugin update WordPress already knows how to install. A newer `version` is offered. The same or older version is recorded as "no update".
+`version` in a dev checkout is the `0.0.0-infinitum` placeholder from `style.css`. `site_url` is `home_url()`. Those are the only fields. Without a valid saved license this request is not made. A successful response is turned into the theme or plugin update WordPress already knows how to install. A newer `version` is offered. The same or older version is recorded as "no update".
 
 If `package_sha256` is a SHA-256 hex digest, the download is verified in `upgrader_pre_download` before install. A mismatch deletes the file and stops the upgrade. Set `verify_sha256` to `false` only when you intentionally want to skip that check. An invalid digest is treated as "do not install" while verification is enabled.
 
@@ -115,7 +133,9 @@ The cache is cleared when:
 | `basename` | plugins |  | Plugin basename, for example `my-plugin/my-plugin.php`. |
 | `version` | yes |  | Installed version. |
 | `server_url` | yes to enable | empty | REST base URL. Empty or disallowed URLs disable the updater. |
-| `license_key` | no | empty | String or callable. |
+| `license_key` | no | empty | Optional override of the saved key. String or callable. Empty sends the key saved on the Updates screen. Checks still require a valid saved license. |
+| `name` | no | humanized slug | Product name used in "{Name} Updates". |
+| `license_page` | no | `true` | Register the Updates screen. `false` leaves the form to `{hook_prefix}_license_form`. |
 | `cache_ttl` | no | `43200` | Seconds to cache a successful check. |
 | `error_cache_ttl` | no | `1800` | Seconds to wait after a failed check. |
 | `timeout` | no | `5` | Seconds for the check request. Capped at 15. |
@@ -159,14 +179,20 @@ return array(
 	'basename'            => 'my-plugin/my-plugin.php',
 	'version'             => '1.0.0',
 	'server_url'          => is_string( $server_url ) ? trim( $server_url ) : '',
-	'license_key'         => static function () {
-		return (string) get_option( 'my_plugin_license_key', '' );
-	},
+	'license_key'         => '',
+	'name'                => 'My Plugin',
+	'license_page'        => true,
 	'allow_insecure_urls' => false,
 	'text_domain'         => 'my-plugin',
 	'hook_prefix'         => 'my_plugin_updater',
 	'verify_sha256'       => true,
 );
+```
+
+Leave `license_key` empty so the Updates screen is the source of the key. To place that form on an existing settings page instead of Settings → My Plugin Updates, set `license_page` to `false` and call the action while rendering that page:
+
+```php
+do_action( 'my_plugin_updater_license_form' );
 ```
 
 Add `Update URI: https://store.example.com/` to the plugin header, using the same host as `server_url`.
@@ -189,3 +215,16 @@ composer phpcs -- inc/updater
 ```
 
 `composer phpcs` without a path still reports existing issues in older theme files. The updater directory is held to zero `phpcs` errors and warnings.
+
+### Local store
+
+A Product Manager store running in wp-env on port 8890 and this theme on port 8888 can talk over plain HTTP when the client opts in. In the client's `wp-config.php`:
+
+```php
+define( 'INFINITUM_UPDATE_SERVER_URL', 'http://host.docker.internal:8890/wp-json/product-manager/v1' );
+define( 'INFINITUM_UPDATER_ALLOW_INSECURE_URLS', true );
+```
+
+Open `http://localhost:8888/wp-admin/`, then Appearance → Infinitum Updates. Save a license created on the store. "Saved. Updates are enabled." means validation succeeded. Dashboard → Updates should offer a newer build only after that. With the license removed, or before one is saved, the client does not request `/updates/check`. Remove frees the site on the store and clears the key on this site.
+
+A second, empty WordPress environment ("Updater Client") is the drop-in check. Copy `inc/updater`, point that copy's `config.php` at the same store URL, and either leave `license_page` true or set it false and call `do_action( '{hook_prefix}_license_form' )` from that product's own settings page. Use a different slug than `infinitum` so the two licenses are stored separately.

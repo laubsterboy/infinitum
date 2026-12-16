@@ -45,8 +45,11 @@ if ( function_exists( 'apply_filters' ) ) {
 	/**
 	 * Filters the license key sent with Infinitum update checks.
 	 *
-	 * Return a string, a closure, an invokable object, or an array callback.
-	 * The key is included only in the JSON body, never in a query string.
+	 * The Updates screen is what validates and stores the key. Return a
+	 * non-empty string, a closure, an invokable object, or an array callback
+	 * only to replace that saved key in the request body. An empty string
+	 * sends the saved key. The key is included only in the JSON body, never
+	 * in a query string. Update checks stay disabled until a license is valid.
 	 *
 	 * @since 1.10.0
 	 *
@@ -80,6 +83,8 @@ return array(
 	'version'             => $infinitum_version,
 	'server_url'          => trim( $infinitum_server_url ),
 	'license_key'         => $infinitum_license_key,
+	'name'                => 'Infinitum',
+	'license_page'        => true,
 	'allow_insecure_urls' => $infinitum_allow_insecure,
 	'cache_ttl'           => 43200,
 	'error_cache_ttl'     => 1800,

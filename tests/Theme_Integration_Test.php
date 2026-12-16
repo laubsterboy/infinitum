@@ -38,6 +38,8 @@ class Theme_Integration_Test extends Updater_Test_Case {
 		$this->assertSame( 'https://store.johnrussell.dev/wp-json/product-manager/v1', $config['server_url'] );
 		$this->assertSame( 'infinitum', $config['text_domain'] );
 		$this->assertSame( 'infinitum_updater', $config['hook_prefix'] );
+		$this->assertSame( 'Infinitum', $config['name'] );
+		$this->assertTrue( $config['license_page'] );
 		$this->assertTrue( $updater->enabled() );
 		$hooks = array_column( $GLOBALS['infinitum_test_hooks'], 1 );
 		$this->assertContains( 'http_request_args', $hooks );
@@ -62,7 +64,10 @@ class Theme_Integration_Test extends Updater_Test_Case {
 		$this->assertSame( '', $config['server_url'] );
 		$this->assertFalse( $updater->enabled() );
 		$hooks = array_column( $GLOBALS['infinitum_test_hooks'], 1 );
-		$this->assertSame( array( 'http_request_args' ), $hooks );
+		$this->assertContains( 'http_request_args', $hooks );
+		$this->assertContains( 'infinitum_updater_license_form', $hooks );
+		$this->assertNotContains( 'pre_set_site_transient_update_themes', $hooks );
+		$this->assertNotContains( 'update_themes_store.johnrussell.dev', $hooks );
 	}
 
 	/**
@@ -115,7 +120,9 @@ class Theme_Integration_Test extends Updater_Test_Case {
 			);
 		};
 
-		$updater = new Updater( $this->infinitum_config() );
+		$config = $this->infinitum_config();
+		$this->seed_valid_license( $config );
+		$updater = new Updater( $config );
 		$result  = $updater->filter_theme_updates( new \stdClass() );
 
 		$this->assertTrue( $updater->enabled() );
