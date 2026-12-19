@@ -2,7 +2,7 @@
 A clean and elegant starter theme, or framework, for WordPress used to build beautiful websites. The theme is built from the gound up based around fluid dimensions, spacing, and font sizes to make websites look their best on any screen size.
 
 ## Releasing
-Tagged releases are built with `bin/build-release.sh` and `.github/workflows/release.yml`. The dev tree stays on `0.0.0-infinitum`; the version is stamped only in the build output. See [docs/releasing.md](docs/releasing.md) for a local build, the Actions artifact, and the Proton Drive backup.
+Tagged releases are built with `wp-build-release` from [laubsterboy/wp-release-tools](https://github.com/laubsterboy/wp-release-tools) (`@v1`) and the thin caller in `.github/workflows/release.yml`. Project settings live in `.release.env`. The dev tree stays on `0.0.0-infinitum`; the version is stamped only in the build output. See [docs/releasing.md](docs/releasing.md) for a local build, the Actions artifact, and the Proton Drive backup with `wp-sync-release-to-backup`.
 
 ## Updates
 Infinitum checks for theme updates through the Product Manager client in `inc/updater`. The default server is `https://store.johnrussell.dev/wp-json/product-manager/v1`. Override it in `wp-config.php`:
