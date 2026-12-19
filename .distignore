@@ -1,4 +1,4 @@
-# rsync --exclude-from list for bin/build-release.sh.
+# rsync --exclude-from list for wp-build-release.
 # A leading "/" anchors to the project root. A pattern with no "/" matches
 # that file name in any directory. Blank lines and lines starting with "#"
 # are ignored. This is rsync exclude syntax, not a gitignore.
@@ -24,6 +24,7 @@
 /.git/
 /.github/
 /.distignore
+/.release.env
 /.wp-env/
 /bin/
 /build/
