@@ -7,7 +7,7 @@
 	failOnRisky="true"
 	failOnWarning="true">
 	<testsuites>
-		<testsuite name="updater">
+		<testsuite name="infinitum">
 			<directory>tests</directory>
 		</testsuite>
 	</testsuites>

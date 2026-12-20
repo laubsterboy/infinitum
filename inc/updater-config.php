@@ -2,9 +2,9 @@
 /**
  * Infinitum settings for the Product Manager client updater.
  *
- * This is the only updater file that knows about Infinitum. Copying the
- * updater into another theme or plugin means editing that copy's config.php
- * and leaving every other file in the directory unchanged.
+ * This is the only updater file that knows about Infinitum. It lives outside
+ * inc/updater/ so wp-sync-updater can replace that directory without touching
+ * Infinitum's constants, filters, or product names.
  *
  * @package Infinitum
  * @since   1.10.0

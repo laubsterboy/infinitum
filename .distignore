@@ -20,6 +20,10 @@
 /composer.json
 /composer.lock
 
+# inc/updater/ is gitignored in the working tree. Do not exclude it here:
+# wp-build-release injects the pinned updater into the staging directory, and
+# the store zip must include that drop-in.
+
 # Version control, CI, tests, and release tooling
 /.git/
 /.github/
