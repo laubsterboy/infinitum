@@ -91,14 +91,6 @@ class Theme {
 	public readonly string $uri;
 
 	/**
-	 * Product Manager client updater.
-	 *
-	 * @since 1.10.0
-	 * @var \ProductManager\ClientUpdater\V1\Updater|null
-	 */
-	protected $updater = null;
-
-	/**
 	 * Version
 	 * 
 	 * @since 0.0.1
@@ -431,9 +423,6 @@ class Theme {
 		require_once get_theme_file_path('inc/theme/additional-featured-image/additional-featured-image.php');
 		require_once get_theme_file_path('inc/theme/breadcrumbs/breadcrumbs.php');
 		require_once get_theme_file_path('inc/theme/drawers/drawers.php');
-
-		// Load the Product Manager client updater.
-		require_once get_theme_file_path( 'inc/updater/bootstrap.php' );
 
 		// Load 3rd Party Integrations
 		require_once get_theme_file_path('inc/integrations/integrations.php');
@@ -897,31 +886,6 @@ class Theme {
 
 
 	/**
-	 * Configure the Product Manager client updater.
-	 *
-	 * The default server is https://store.johnrussell.dev/wp-json/product-manager/v1
-	 * from inc/updater/config.php. INFINITUM_UPDATE_SERVER_URL or the
-	 * infinitum_update_server_url filter replaces that URL. An empty string
-	 * disables update checks. Appearance → Infinitum Updates stores the
-	 * license. Update checks stay off until that license is valid.
-	 *
-	 * @since 1.10.0
-	 *
-	 * @return void
-	 */
-	protected function set_updater_config(): void {
-		$config = require $this->dir . 'inc/updater/config.php';
-		if ( ! is_array( $config ) ) {
-			return;
-		}
-
-		$this->updater = new \ProductManager\ClientUpdater\V1\Updater( $config );
-		$this->updater->register();
-	}
-
-
-
-	/**
 	 * Theme activation
 	 * 
 	 * @since 0.0.1
@@ -977,8 +941,7 @@ class Theme {
     public function wp_hook_after_setup_theme() {
 		$this->load_textdomain();
 		$this->remove_theme_support();
-        $this->enqueue_block_styles();
-		$this->set_updater_config();
+		$this->enqueue_block_styles();
 		$this->maybe_update_theme_versions();
     }
 

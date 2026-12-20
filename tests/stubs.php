@@ -1,9 +1,13 @@
 <?php
 /**
- * WordPress stand-ins used by updater unit tests.
+ * WordPress stand-ins used by Infinitum integration tests.
  *
  * @package Infinitum
  */
+
+$GLOBALS['infinitum_boot_root'] = isset( $infinitum_boot_root ) && is_string( $infinitum_boot_root )
+	? $infinitum_boot_root
+	: dirname( __DIR__ );
 
 /**
  * Minimal WP_Error.
@@ -340,6 +344,8 @@ function add_action( $hook, $callback, $priority = 10, $args = 1 ) {
  * @return void
  */
 function do_action( $hook, ...$args ) {
+	$GLOBALS['infinitum_test_did_action'][ $hook ] = ( $GLOBALS['infinitum_test_did_action'][ $hook ] ?? 0 ) + 1;
+
 	if ( empty( $GLOBALS['infinitum_test_hook_callbacks'][ $hook ] ) || ! is_array( $GLOBALS['infinitum_test_hook_callbacks'][ $hook ] ) ) {
 		return;
 	}
@@ -347,6 +353,61 @@ function do_action( $hook, ...$args ) {
 	foreach ( $GLOBALS['infinitum_test_hook_callbacks'][ $hook ] as $callback ) {
 		call_user_func_array( $callback, $args );
 	}
+}
+
+/**
+ * How many times a hook has fired.
+ *
+ * @param string $hook Hook name.
+ * @return int
+ */
+function did_action( $hook ) {
+	return isset( $GLOBALS['infinitum_test_did_action'][ $hook ] ) ? (int) $GLOBALS['infinitum_test_did_action'][ $hook ] : 0;
+}
+
+/**
+ * Parent theme directory.
+ *
+ * @return string
+ */
+function get_template_directory() {
+	return isset( $GLOBALS['infinitum_boot_root'] ) && is_string( $GLOBALS['infinitum_boot_root'] )
+		? $GLOBALS['infinitum_boot_root']
+		: dirname( __DIR__ );
+}
+
+/**
+ * Parent theme directory URI.
+ *
+ * @return string
+ */
+function get_template_directory_uri() {
+	return 'https://customer-site.com/wp-content/themes/infinitum';
+}
+
+/**
+ * Path inside the parent theme.
+ *
+ * @param string $file Relative file.
+ * @return string
+ */
+function get_theme_file_path( $file = '' ) {
+	$root = get_template_directory();
+	if ( ! is_string( $file ) || '' === $file ) {
+		return $root;
+	}
+
+	return $root . '/' . ltrim( $file, '/' );
+}
+
+/**
+ * Trailing slash helper.
+ *
+ * @param string $value Path or URL.
+ * @return string
+ */
+function trailingslashit( $value ) {
+	return rtrim( (string) $value, '/\\' ) . '/';
 }
 
 /**

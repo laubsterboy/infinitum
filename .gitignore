@@ -35,6 +35,9 @@ vendor
 /build/
 /dist/
 
+# Injected Product Manager updater (synced locally, injected at release)
+/inc/updater/
+
 #PHPUnit
 .phpunit.cache
 

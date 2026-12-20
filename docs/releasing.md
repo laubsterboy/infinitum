@@ -11,13 +11,14 @@ The release workflow depends on `laubsterboy/wp-release-tools` being published a
 ## What a build does
 
 1. Reads the version from a SemVer tag (`1.10.0` or `v1.10.0`) or from the workflow dispatch input.
-2. Loads `SLUG`, `DEV_VERSION_PLACEHOLDER`, and `PUBLISH_GITHUB_RELEASE` from `.release.env`.
+2. Loads `SLUG`, `DEV_VERSION_PLACEHOLDER`, `PUBLISH_GITHUB_RELEASE`, `UPDATER_VERSION`, and `UPDATER_DEST` from `.release.env`.
 3. Copies the project into `build/<slug>/`, applying `.distignore`.
 4. Replaces `0.0.0-infinitum` in staged `.php`, `.css`, `.js`, and `readme.txt` files.
-5. Writes `dist/<slug>-<version>.zip` so the archive extracts to `<slug>/...`.
-6. Writes `dist/<slug>-<version>.zip.sha256` in `sha256sum` format and checks it.
-7. Copies `build/<slug>/readme.txt` to `dist/<slug>-<version>-readme.txt` when that file exists.
-8. In GitHub Actions, also writes `dist/<slug>-<version>.bundle`, a full-history `git bundle --all`, and runs `git bundle verify`.
+5. Injects `wordpress-product-updater` `v1.0.0` into `inc/updater/` and stamps the bundled updater version.
+6. Writes `dist/<slug>-<version>.zip` so the archive extracts to `<slug>/...`.
+7. Writes `dist/<slug>-<version>.zip.sha256` in `sha256sum` format and checks it.
+8. Copies `build/<slug>/readme.txt` to `dist/<slug>-<version>-readme.txt` when that file exists.
+9. In GitHub Actions, also writes `dist/<slug>-<version>.bundle`, a full-history `git bundle --all`, and runs `git bundle verify`.
 
 `readme.txt` in this theme keeps a real Stable tag in source, so the copied readme is unchanged unless you put the `0.0.0-infinitum` placeholder in it. WordPress reads the theme version from `style.css`, which is stamped.
 
@@ -25,8 +26,8 @@ The release workflow depends on `laubsterboy/wp-release-tools` being published a
 
 | Location | What to edit |
 | --- | --- |
-| `.release.env` | `SLUG`, `DEV_VERSION_PLACEHOLDER`, `PUBLISH_GITHUB_RELEASE` |
-| `.distignore` | Delete `/vendor/` only if Composer packages must ship |
+| `.release.env` | `SLUG`, `DEV_VERSION_PLACEHOLDER`, `PUBLISH_GITHUB_RELEASE`, `UPDATER_VERSION`, `UPDATER_DEST` |
+| `.distignore` | Delete `/vendor/` only if Composer packages must ship. Leave `inc/updater/` out of this list so the injected drop-in ships |
 | `.github/workflows/release.yml` | Leave as the thin caller of `laubsterboy/wp-release-tools/.github/workflows/release.yml@v1` |
 
 `.release.env` for this theme:
@@ -35,11 +36,13 @@ The release workflow depends on `laubsterboy/wp-release-tools` being published a
 SLUG=infinitum
 DEV_VERSION_PLACEHOLDER=0.0.0-infinitum
 PUBLISH_GITHUB_RELEASE=false
+UPDATER_VERSION=v1.0.0
+UPDATER_DEST=inc/updater
 ```
 
 Keep `PUBLISH_GITHUB_RELEASE=false`. This repository is public and the zip is the store package.
 
-`.distignore` is an rsync exclude list: a leading `/` anchors to the project root, and `#` starts a comment. It includes the old Phing exclusions (`.vscode/`, `vendor/`, `.dev.txt`, `.editorconfig`, `.gitattributes`, `.gitignore`, `.phpcs.xml.dist`, `composer.json`, `composer.lock`) plus `.git/`, `.github/`, `.release.env`, `bin/`, `tests/`, `phpunit.xml*`, `node_modules/`, `package*.json`, `readme.md`, logs, `.DS_Store`, `Thumbs.db`, `build/`, `dist/`, and `docs/`.
+`.distignore` is an rsync exclude list: a leading `/` anchors to the project root, and `#` starts a comment. It includes the old Phing exclusions (`.vscode/`, `vendor/`, `.dev.txt`, `.editorconfig`, `.gitattributes`, `.gitignore`, `.phpcs.xml.dist`, `composer.json`, `composer.lock`) plus `.git/`, `.github/`, `.release.env`, `bin/`, `tests/`, `phpunit.xml*`, `node_modules/`, `package*.json`, `readme.md`, logs, `.DS_Store`, `Thumbs.db`, `build/`, `dist/`, and `docs/`. `inc/updater/` stays out of `.distignore` so a local sync can be packed, and `wp-build-release` still injects the pinned updater tag after the exclude list is applied.
 
 `/vendor/` is excluded because this theme has no runtime Composer packages. `composer.json` requires only PHP. `composer.lock` lists development packages and an empty `packages` array.
 
@@ -47,13 +50,23 @@ Keep `PUBLISH_GITHUB_RELEASE=false`. This repository is public and the zip is th
 
 ## Local tools
 
-Install `wp-build-release` and `wp-sync-release-to-backup` from `laubsterboy/wp-release-tools` at tag `v1`, and put those commands on your `PATH`. Follow that repository's install notes.
+Install `wp-build-release`, `wp-sync-updater`, and `wp-sync-release-to-backup` from `laubsterboy/wp-release-tools` at tag `v1`, and put those commands on your `PATH`. Follow that repository's install notes.
 
 The shared commands need Bash 3.2 or newer, `rsync`, `zip`, `unzip`, `perl`, and `sha256sum` (or `shasum`). The sync helper also needs the GitHub CLI, `gh`.
 
 GitHub-hosted Ubuntu runners already have these. The shared workflow's syntax check uses the runner's PHP and requires PHP 8.1 or newer, matching `Requires PHP` in `style.css`.
 
 Run the commands from this repository root so they can read `.release.env`.
+
+## Local updater for wp-env
+
+`inc/updater/` is gitignored. Sync the pinned drop-in before local WordPress or PHPUnit runs that need update checks:
+
+```bash
+wp-sync-updater
+```
+
+`wp-sync-updater` reads `UPDATER_VERSION` and `UPDATER_DEST` from `.release.env`, replaces `inc/updater/`, and leaves `inc/updater-config.php` untouched.
 
 ## Test a build locally
 
@@ -65,7 +78,7 @@ git bundle create dist/infinitum-1.10.0.bundle --all
 git bundle verify dist/infinitum-1.10.0.bundle
 ```
 
-`style.css` in the repository must still say `Version: 0.0.0-infinitum`. The copy inside the zip must say `Version: 1.10.0`. `build/` and `dist/` are gitignored. Confirm the zip does not contain `.release.env`.
+`style.css` in the repository must still say `Version: 0.0.0-infinitum`. The copy inside the zip must say `Version: 1.10.0`. The zip must contain `infinitum/inc/updater/bootstrap.php` and `infinitum/inc/updater-config.php`. `build/` and `dist/` are gitignored. Confirm the zip does not contain `.release.env`.
 
 Use `wp-build-release --help` for the full option list, including how to point the command at another checkout.
 
@@ -84,7 +97,7 @@ The caller workflow stays `contents: read`. The reusable job also gets `actions:
 
 ### Quality gate
 
-`composer test` runs the PHPUnit suite, and `composer phpcs` runs PHPCS. The release workflow runs `php -l` but does not run the test suite or PHPCS. PHPCS with `.phpcs.xml.dist` has pre-existing WordPress-Core errors; fixing that baseline is separate from cutting a release.
+`composer test` runs the PHPUnit suite with or without a local `inc/updater/` sync. `composer phpcs` runs PHPCS. `.github/workflows/ci.yml` runs syntax checks and PHPUnit twice: once on the git checkout, then again after `wp-sync-updater`. The release workflow runs `php -l` but does not run the test suite or PHPCS. PHPCS with `.phpcs.xml.dist` has pre-existing WordPress-Core errors; fixing that baseline is separate from cutting a release.
 
 ### Public repository
 
