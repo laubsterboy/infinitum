@@ -1,5 +1,7 @@
 <?php
 
+defined( 'ABSPATH' ) || exit;
+
 if ($id !== 'row' && $id !== 'col' && $id !== 'module_advanced') return $form;
 
 $wp_global_settings = wp_get_global_settings(array(), array('origin' => 'base'));

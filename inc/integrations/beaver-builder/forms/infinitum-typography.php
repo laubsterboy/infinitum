@@ -1,5 +1,7 @@
 <?php
 
+defined( 'ABSPATH' ) || exit;
+
 // Skip these form $id's
 if (in_array($id, array('styles'), true)) return $form;
 

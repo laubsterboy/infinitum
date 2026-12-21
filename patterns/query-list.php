@@ -8,6 +8,8 @@
  * Source: theme
  * Viewport Width: 400
  */
+
+defined( 'ABSPATH' ) || exit;
 ?>
 <!-- wp:query {"query":{"perPage":"12","pages":0,"offset":"1","postType":"post","order":"desc","orderBy":"date","author":"","search":"","exclude":[],"sticky":"","inherit":true},"displayLayout":{"type":"flex","columns":1},"layout":{"type":"constrained"}} -->
 <div class="wp-block-query">

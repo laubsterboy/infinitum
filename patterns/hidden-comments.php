@@ -5,6 +5,8 @@
  * Inserter: no
  * Source: theme
  */
+
+defined( 'ABSPATH' ) || exit;
 ?>
 <!-- wp:group {"layout":{"type":"constrained"}} -->
 <div class="wp-block-group">

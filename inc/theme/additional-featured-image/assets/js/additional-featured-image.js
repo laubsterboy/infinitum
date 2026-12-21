@@ -97,7 +97,9 @@ class JRDAdditionalFeaturedImage {
 			url: ajaxurl,
 			data: dataAttributes,
 			success: function(data) {
-				data = JSON.parse(data);
+				if (typeof data === 'string') {
+					data = JSON.parse(data);
+				}
 
 				if (data !== 0 && data.html !== '') {
 					jQuery(wrap).html(data.html);

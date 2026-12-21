@@ -5,6 +5,8 @@
  * Inserter: no
  * Source: theme
  */
+
+defined( 'ABSPATH' ) || exit;
 ?>
 <!-- wp:spacer {"height":"var(--wp--preset--spacing--2)"} -->
 <div style="height:var(--wp--preset--spacing--2)" aria-hidden="true" class="wp-block-spacer"></div>

@@ -1,18 +1,38 @@
 <?php
 
+defined( 'ABSPATH' ) || exit;
+
 $defaults = array(
 	'font_size' => '0',
 	'line_height' => '0'
 );
 $media_sizes = array('default', 'large', 'medium', 'responsive');
 $base_setting_name = 'infinitum_typography';
+$infinitum_is_preset_slug = static function ($value): bool {
+	return is_string($value) && preg_match('/^[a-z0-9-]+$/', $value) === 1;
+};
+$infinitum_css_token = static function ($value): string {
+	$value = is_scalar($value) ? (string) $value : '';
+
+	return preg_match('/^[a-z0-9-]+$/i', $value) === 1 ? $value : '';
+};
+$infinitum_css_comment = static function ($value): string {
+	$value = is_scalar($value) ? (string) $value : '';
+
+	return str_replace(array('*/', '/*', "\r", "\n", "\f"), '', $value);
+};
 
 foreach ($nodes as $node_types_key => $node_types) {
 	if (!empty($node_types)) {
 		foreach ($node_types as $key => $node) {
 			$all_typography_settings = array();
 			$setting_names = array();
-			$node_selector = '.fl-node-' . $node->node;
+			$node_id = $infinitum_css_token(isset($node->node) ? $node->node : '');
+			if ($node_id === '') {
+				continue;
+			}
+
+			$node_selector = '.fl-node-' . $node_id;
 
 			if ($node->type === 'row') {
 				if (isset($node->settings->{$base_setting_name})) {
@@ -226,6 +246,11 @@ foreach ($nodes as $node_types_key => $node_types) {
 					foreach ($field_forms_setting_names as $field_forms_setting_name) {
 						if (isset($node->settings->{$field_forms_setting_name['setting_name']})) {
 							foreach ($node->settings->{$field_forms_setting_name['setting_name']} as $field_forms_settings_key => $field_forms_settings) {
+								$field_forms_settings_key = $infinitum_css_token($field_forms_settings_key);
+								if ($field_forms_settings_key === '') {
+									continue;
+								}
+
 								foreach ($field_forms_setting_name['setting_names'] as $field_forms_field_name => $field_forms_field_data) {
 									$field_forms_field_data['selector'] = str_replace('{ID}', $field_forms_settings_key, $field_forms_field_data['selector']);
 								}
@@ -259,24 +284,27 @@ foreach ($nodes as $node_types_key => $node_types) {
 								$node_typography_settings = (array) $settings['settings']->{$setting_name};
 
 								// Font Size
-								if (!empty($node_typography_settings['font_size']) && $node_typography_settings['font_size'] !== $defaults['font_size']) {
+								$font_size_slug = isset($node_typography_settings['font_size']) && is_scalar($node_typography_settings['font_size']) ? (string) $node_typography_settings['font_size'] : '';
+								if ($font_size_slug !== '' && $font_size_slug !== $defaults['font_size'] && $infinitum_is_preset_slug($font_size_slug)) {
+									$css_comment = $infinitum_css_comment((isset($node->name) ? $node->name : '') . ': ' . $setting_name);
 									\FLBuilderCSS::rule(array(
 										'selector'		=> $setting_data['selector'],
 										'media'			=> $media_size,
 										'props'			=> array(
-											'font-size'		=> 'var(--wp--preset--font-size--' . $node_typography_settings['font_size'] . ')' . '/* ' . $node->name . ': ' . $setting_name . ' */' . $important,
+											'font-size'		=> 'var(--wp--preset--font-size--' . $font_size_slug . ')' . '/* ' . $css_comment . ' */' . $important,
 											'line-height'	=> 'var(--wp--custom--infinitum--typography--line-height)' . $important // Must be set alongside the font-size to force a recalculation of the line-height variable
 										)
 									));
 								}
 
 								// Line Height
-								if (!empty($node_typography_settings['line_height']) && $node_typography_settings['line_height'] !== $defaults['line_height']) {
+								$line_height_slug = isset($node_typography_settings['line_height']) && is_scalar($node_typography_settings['line_height']) ? (string) $node_typography_settings['line_height'] : '';
+								if ($line_height_slug !== '' && $line_height_slug !== $defaults['line_height'] && $infinitum_is_preset_slug($line_height_slug)) {
 									\FLBuilderCSS::rule(array(
 										'selector'		=> $setting_data['selector'],
 										'media'			=> $media_size,
 										'props'			=> array(
-											'line-height'	=> 'var(--wp--custom--infinitum--typography--' . $node_typography_settings['line_height'] . '-line-height)' . $important
+											'line-height'	=> 'var(--wp--custom--infinitum--typography--' . $line_height_slug . '-line-height)' . $important
 										)
 									));
 								}

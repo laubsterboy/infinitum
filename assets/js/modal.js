@@ -281,7 +281,7 @@ class InfinitumModal {
 			var hrefParts = href.split('#');
 			var windowHref = window.location.href;
 
-			if (window.indexOf('#') !== -1) {
+			if (windowHref.indexOf('#') !== -1) {
 				windowHref = windowHref.split('#')[0];
 			}
 

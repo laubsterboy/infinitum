@@ -7,6 +7,8 @@
  * Keywords: Query, featured, post
  * Source: theme
  */
+
+defined( 'ABSPATH' ) || exit;
 ?>
 <!-- wp:query {"query":{"perPage":"1","pages":0,"offset":0,"postType":"post","categoryIds":[],"tagIds":[],"order":"desc","orderBy":"date","author":"","search":"","exclude":[],"sticky":"exclude"},"layout":{"type":"constrained"}} -->
 <div class="wp-block-query alignnone">
