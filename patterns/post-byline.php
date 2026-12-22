@@ -7,6 +7,8 @@
  * Source: theme
  * Viewport Width: 400
  */
+
+defined( 'ABSPATH' ) || exit;
 ?>
 <!-- wp:group {"style":{"spacing":{"margin":{"top":"var:preset|spacing|1-4","bottom":"var:preset|spacing|1-4"}}},"layout":{"type":"flex","flexWrap":"nowrap"}} -->
 <div class="wp-block-group" style="margin-top:var(--wp--preset--spacing--1-4);margin-bottom:var(--wp--preset--spacing--1-4)">

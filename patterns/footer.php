@@ -7,6 +7,8 @@
  * Keywords: footer
  * Source: theme
  */
+
+defined( 'ABSPATH' ) || exit;
 ?>
 <!-- wp:group {"style":{"spacing":{"padding":{"top":"var:preset|spacing|2","bottom":"var:preset|spacing|2"}}},"layout":{"inherit":true,"type":"constrained"}} -->
 <div class="wp-block-group" style="padding-top:var(--wp--preset--spacing--2); padding-bottom:var(--wp--preset--spacing--2);">

@@ -8,6 +8,9 @@
 
 namespace infinitum\inc\integrations;
 
+
+defined( 'ABSPATH' ) || exit;
+
 abstract class Integration extends \infinitum\inc\classes\Addon {
 	protected readonly \infinitum\inc\Theme $theme;
 	public readonly string $dir;

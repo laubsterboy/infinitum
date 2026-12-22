@@ -8,5 +8,7 @@
  * Source: theme
  */
 
+
+defined( 'ABSPATH' ) || exit;
 ?>
 <!-- wp:post-featured-image {"align":"wide","className":"infinitum-post-header-image"} /-->

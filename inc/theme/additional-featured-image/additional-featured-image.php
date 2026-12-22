@@ -10,6 +10,9 @@
 
 namespace infinitum\inc\theme\additional_featured_image;
 
+
+defined( 'ABSPATH' ) || exit;
+
 class Additional_Featured_Image extends \infinitum\inc\classes\Addon {
 
 	protected $additional_images = array();
@@ -107,7 +110,7 @@ class Additional_Featured_Image extends \infinitum\inc\classes\Addon {
 			true
 		);
 
-		wp_add_inline_script($this->namespace . '-additional-featured-image-block-editor', 'const AFI_BLOCK_EDITOR = ' . json_encode(array(
+		wp_add_inline_script($this->namespace . '-additional-featured-image-block-editor', 'const AFI_BLOCK_EDITOR = ' . wp_json_encode(array(
 			'additionalImages' => $this->get_additional_images_for_js(),
 			'namespace' => $this->namespace
 		)), 'before');
@@ -138,7 +141,7 @@ class Additional_Featured_Image extends \infinitum\inc\classes\Addon {
 
 		wp_enqueue_style($this->namespace . '-additional-featured-image', $this->uri . 'assets/css/additional-featured-image.css', array(), '0.0.1');
 		wp_enqueue_script($this->namespace . '-additional-featured-image', $this->uri . 'assets/js/additional-featured-image.js', array('jquery'), '0.0.1', true);
-		wp_add_inline_script($this->namespace . '-additional-featured-image', 'const AFI = ' . json_encode(array(
+		wp_add_inline_script($this->namespace . '-additional-featured-image', 'const AFI = ' . wp_json_encode(array(
 			'ajaxUrl' => admin_url('admin-ajax.php'),
 			'namespace' => $this->namespace
 		)), 'before');
@@ -385,9 +388,12 @@ class Additional_Featured_Image extends \infinitum\inc\classes\Addon {
 		$html = '';
 		$attachment_id = !is_null($attachment_id) ? $attachment_id : $this->get_attachment_id($post_id, $metabox_id);
 		$nonce = wp_create_nonce($this->namespace . '_additional_featured_image_set');
-		$data_attributes = 'data-metabox-id="' . $metabox_id . '" data-nonce="' . $nonce . '" data-post-id="' . $post_id . '"';
+		$data_attributes = 'data-metabox-id="' . esc_attr($metabox_id) . '" data-nonce="' . esc_attr($nonce) . '" data-post-id="' . esc_attr($post_id) . '"';
+		$save_nonce = wp_nonce_field($this->namespace . '_additional_featured_image_save', $this->namespace . '_afi_nonce', true, false);
 
 		if ($wrap) $html .= '<div class="' . $this->namespace . '-additional-featured-image-meta-box" ' . $data_attributes . '>';
+
+		$html .= $save_nonce;
 		
 		if (empty($attachment_id)) {
 			$html .= $this->render_meta_box_image_set();
@@ -454,7 +460,7 @@ class Additional_Featured_Image extends \infinitum\inc\classes\Addon {
 	 * @return string
 	 */
 	protected function render_meta_box_image_preview($image_url) {
-		return '<button type="button" class="' . $this->namespace . '-additional-featured-image__preview" aria-label="Edit or update the image"><div class="components-responsive-wrapper"><img src="' . $image_url . '" alt="" /></div></button>';
+		return '<button type="button" class="' . $this->namespace . '-additional-featured-image__preview" aria-label="Edit or update the image"><div class="components-responsive-wrapper"><img src="' . esc_url($image_url) . '" alt="" /></div></button>';
 	}
 
 
@@ -537,11 +543,44 @@ class Additional_Featured_Image extends \infinitum\inc\classes\Addon {
 	 * @return void
 	 */
 	public function save_post($post_id) {
+		if (defined('DOING_AUTOSAVE') && DOING_AUTOSAVE) {
+			return;
+		}
+
+		if (wp_is_post_revision($post_id) || wp_is_post_autosave($post_id)) {
+			return;
+		}
+
+		if (!current_user_can('edit_post', $post_id)) {
+			return;
+		}
+
+		$submitted = array();
 		foreach (array_keys($this->additional_images) as $metabox_id) {
 			$meta_key = $this->get_meta_key($metabox_id);
-			if (!isset($_POST[$meta_key])) continue;
+			if (isset($_POST[$meta_key])) {
+				$submitted[$metabox_id] = $meta_key;
+			}
+		}
 
-			$attachment_id = intval($_POST[$meta_key]);
+		// Block editor saves go through registered post meta. Verify the metabox nonce only when the classic metabox field is submitted.
+		if (empty($submitted)) {
+			return;
+		}
+
+		$nonce_key = $this->namespace . '_afi_nonce';
+		$nonce = isset($_POST[$nonce_key]) ? sanitize_text_field(wp_unslash($_POST[$nonce_key])) : '';
+		if (!wp_verify_nonce($nonce, $this->namespace . '_additional_featured_image_save')) {
+			return;
+		}
+
+		foreach ($submitted as $meta_key) {
+			$raw_attachment_id = wp_unslash($_POST[$meta_key]);
+			if (is_array($raw_attachment_id)) {
+				continue;
+			}
+
+			$attachment_id = intval($raw_attachment_id);
 
 			// Update the post meta or delete it depending on what value was passed
 			if (!empty(wp_get_attachment_image($attachment_id))) {
@@ -657,9 +696,14 @@ class Additional_Featured_Image extends \infinitum\inc\classes\Addon {
 	public function update_meta_box_ajax() {
 		check_ajax_referer($this->namespace . '_additional_featured_image_set');
 
-		$attachment_id = intval($_POST['attachment_id']);
-		$metabox_id = sanitize_text_field($_POST['metabox_id']);
-		$post_id = intval($_POST['post_id']);
+		$attachment_id = isset($_POST['attachment_id']) ? intval(wp_unslash($_POST['attachment_id'])) : 0;
+		$metabox_id = isset($_POST['metabox_id']) ? sanitize_text_field(wp_unslash($_POST['metabox_id'])) : '';
+		$post_id = isset($_POST['post_id']) ? intval(wp_unslash($_POST['post_id'])) : 0;
+
+		if (!current_user_can('edit_post', $post_id)) {
+			wp_send_json_error(array('message' => 'Forbidden'), 403);
+		}
+
 		$response = array(
 			'error' => true,
 			'html' => ''
@@ -672,8 +716,6 @@ class Additional_Featured_Image extends \infinitum\inc\classes\Addon {
 			$response['error'] = false;
 		}
 
-		echo json_encode($response);
-
-		wp_die();
+		wp_send_json($response);
 	}
 }

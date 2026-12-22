@@ -8,6 +8,9 @@
 
 namespace infinitum\inc;
 
+
+defined( 'ABSPATH' ) || exit;
+
 class Theme {
     /**
      * Instance
@@ -302,46 +305,6 @@ class Theme {
 
 
 	/**
-	 * Get synced pattern content for migration.
-	 *
-	 * @since 1.9.0
-	 *
-	 * @param string $slug
-	 * @return string
-	 */
-	protected function get_synced_pattern_content_for_migration(string $slug): string {
-		$pattern = get_page_by_path($slug, OBJECT, 'wp_block');
-
-		if (!$pattern instanceof \WP_Post || empty($pattern->post_content)) {
-			return '';
-		}
-
-		$content = trim((string) $pattern->post_content);
-
-		if ($content === '') {
-			return '';
-		}
-
-		$blocks = parse_blocks($content);
-
-		if (count($blocks) === 1 && !empty($blocks[0]['blockName']) && $blocks[0]['blockName'] === 'core/html') {
-			$inner_html = '';
-
-			if (!empty($blocks[0]['innerHTML']) && is_string($blocks[0]['innerHTML'])) {
-				$inner_html = trim($blocks[0]['innerHTML']);
-			}
-
-			if ($inner_html !== '') {
-				return $inner_html;
-			}
-		}
-
-		return $content;
-	}
-
-
-
-	/**
 	 * Get the fonts defined in theme.json
 	 * 
 	 * @since 0.0.1
@@ -439,54 +402,6 @@ class Theme {
 	 */
 	protected function load_textdomain(): void {
 		load_theme_textdomain($this->textdomain, $this->dir . 'languages');
-	}
-
-
-
-	/**
-	 * Migrate legacy synced analytics patterns into analytics settings.
-	 *
-	 * @since 1.9.0
-	 *
-	 * @return void
-	 */
-	protected function maybe_migrate_analytics_synced_patterns_to_settings(): void {
-		$migration_option_name = 'infinitum_analytics_settings_migrated_from_patterns';
-		$migration_status_option_name = 'infinitum_analytics_settings_migration_status';
-
-		if ((bool) get_option($migration_option_name, false)) {
-			return;
-		}
-
-		$settings = $this->get_analytics_settings();
-		$did_update = false;
-
-		if (empty($settings['head'])) {
-			$migrated_head = $this->get_synced_pattern_content_for_migration('infinitum-analytics-head');
-
-			if ($migrated_head !== '') {
-				$settings['head'] = $migrated_head;
-				$did_update = true;
-			}
-		}
-
-		if (empty($settings['body_open'])) {
-			$migrated_body_open = $this->get_synced_pattern_content_for_migration('infinitum-analytics-body-open');
-
-			if ($migrated_body_open !== '') {
-				$settings['body_open'] = $migrated_body_open;
-				$did_update = true;
-			}
-		}
-
-		if ($did_update) {
-			update_option($this->get_analytics_settings_option_name(), $settings);
-			update_option($migration_status_option_name, 'imported', false);
-		} else {
-			update_option($migration_status_option_name, 'not_found', false);
-		}
-
-		update_option($migration_option_name, 1, false);
 	}
 
 
@@ -960,19 +875,9 @@ class Theme {
 		}
 
 		$settings = $this->get_analytics_settings();
-		$migration_status = get_option('infinitum_analytics_settings_migration_status', '');
 		?>
 		<div class="wrap">
 			<h1><?php echo esc_html__('Analytics', $this->textdomain); ?></h1>
-			<?php if ($migration_status === 'imported') : ?>
-				<div class="notice notice-success inline">
-					<p><?php echo esc_html__('Legacy analytics synced patterns were found and imported into these settings.', $this->textdomain); ?></p>
-				</div>
-			<?php elseif ($migration_status === 'not_found') : ?>
-				<div class="notice notice-info inline">
-					<p><?php echo esc_html__('No legacy analytics synced pattern content was found to import.', $this->textdomain); ?></p>
-				</div>
-			<?php endif; ?>
 			<p><?php echo esc_html__('Configure snippets for the head and body-open insertion points. These snippets render only for logged-out visitors.', $this->textdomain); ?></p>
 			<form method="post" action="options.php">
 				<?php settings_fields('infinitum_analytics_settings_group'); ?>
@@ -1049,9 +954,6 @@ class Theme {
 		// Register Block Pattern Categories
 		$this->register_block_pattern_categories();
 
-		// One-time migration from legacy synced analytics patterns.
-		$this->maybe_migrate_analytics_synced_patterns_to_settings();
-		
 		// Register Scripts and Styles
 		$this->register_scripts_styles();
     }

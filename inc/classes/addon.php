@@ -8,6 +8,9 @@
 
 namespace infinitum\inc\classes;
 
+
+defined( 'ABSPATH' ) || exit;
+
 abstract class Addon implements \infinitum\inc\interfaces\Addon {
 	protected function set_hooks() {
 

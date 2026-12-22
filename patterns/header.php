@@ -7,6 +7,8 @@
  * Keywords: header
  * Source: theme
  */
+
+defined( 'ABSPATH' ) || exit;
 ?>
 <!-- wp:group {"layout":{"inherit":true}} -->
 <div class="wp-block-group">

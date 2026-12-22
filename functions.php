@@ -6,6 +6,8 @@
  * @since 0.0.1
  */
 
+defined( 'ABSPATH' ) || exit;
+
 global $infinitum;
 
 require_once get_theme_file_path( 'inc/theme.php' );

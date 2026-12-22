@@ -8,6 +8,9 @@
 
 namespace infinitum\inc\integrations\beaver_builder;
 
+
+defined( 'ABSPATH' ) || exit;
+
 class Beaver_Builder extends \infinitum\inc\integrations\Integration {
     /**
 	 * Integration construct
@@ -406,15 +409,77 @@ class Beaver_Builder extends \infinitum\inc\integrations\Integration {
 
 
 
-	protected function maybe_set_page_template() {
-		// Check if Beaver Builder is allowed to edit this post type
-		if ($this->is_beaver_builder_installed() && !in_array(get_post_type(), \FLBuilderModel::get_post_types())) return false;
+	/**
+	 * Whether the current request is an editor or save request, not a public front-end view.
+	 *
+	 * @since 0.0.1
+	 *
+	 * @return bool
+	 */
+	protected function is_editor_save_request(): bool {
+		if (is_admin()) {
+			return true;
+		}
 
-		// Check if Beaver Builder is active
-		if (!$this->is_beaver_builder_active()) return false;
+		if (defined('REST_REQUEST') && REST_REQUEST) {
+			return true;
+		}
+
+		if (function_exists('wp_doing_ajax') && wp_doing_ajax()) {
+			return true;
+		}
+
+		return false;
+	}
+
+
+
+	/**
+	 * Set the blank full-width template for a Beaver Builder post.
+	 *
+	 * Runs from layout-save and editor save requests only. Public front-end
+	 * page views do not write `_wp_page_template`.
+	 *
+	 * @since 0.0.1
+	 *
+	 * @param int  $post_id     Post being saved.
+	 * @param bool $layout_save Whether this call is a Beaver Builder layout save.
+	 * @return bool
+	 */
+	protected function maybe_set_page_template($post_id = 0, $layout_save = false) {
+		if (!$this->is_beaver_builder_installed()) {
+			return false;
+		}
+
+		$post_id = absint($post_id);
+		if ($post_id === 0) {
+			return false;
+		}
+
+		if (!current_user_can('edit_post', $post_id)) {
+			return false;
+		}
+
+		// Layout saves are an editor context. Other callers must be an admin, REST, or AJAX save.
+		if (!$layout_save && !$this->is_editor_save_request()) {
+			return false;
+		}
+
+		$post_type = get_post_type($post_id);
+		if (!in_array($post_type, (array) \FLBuilderModel::get_post_types(), true)) {
+			return false;
+		}
+
+		// A normal post save only updates posts that already use Beaver Builder.
+		if (!$layout_save) {
+			$builder_enabled = get_post_meta($post_id, '_fl_builder_enabled', true);
+			if (!filter_var($builder_enabled, FILTER_VALIDATE_BOOLEAN)) {
+				return false;
+			}
+		}
 
 		// Set the template (only if the current template value is blank)
-		$this->theme->set_page_template(get_the_ID(), 'blank-full-width', array(''));
+		return $this->theme->set_page_template($post_id, 'blank-full-width', array(''));
 	}
 
 
@@ -479,6 +544,8 @@ class Beaver_Builder extends \infinitum\inc\integrations\Integration {
 		add_filter('fl_builder_render_css', array($this, 'wp_hook_fl_builder_render_css'), 10, 3);
 		add_filter('fl_builder_settings_form_defaults', array($this, 'wp_hook_fl_builder_settings_form_defaults'), 10, 2);
 		add_action('fl_builder_ui_enqueue_scripts', array($this, 'wp_hook_fl_builder_ui_enqueue_scripts'));
+		add_action('fl_builder_after_save_layout', array($this, 'wp_hook_fl_builder_after_save_layout'), 10, 1);
+		add_action('save_post', array($this, 'wp_hook_save_post'), 10, 1);
 		add_filter('fl_builder_ui_js_config', array($this, 'wp_hook_fl_builder_ui_js_config'));
 		add_filter('fl_wp_core_global_colors', array($this, 'wp_hook_fl_wp_core_global_colors'));
 		add_action('after_setup_theme', array($this, 'wp_hook_after_setup_theme'));
@@ -770,9 +837,42 @@ class Beaver_Builder extends \infinitum\inc\integrations\Integration {
 	public function wp_hook_wp() {
 		// Beaver Builder Activation
 		$this->beaver_builder_activated();
+	}
 
-		// Maybe set the page template
-		$this->maybe_set_page_template();
+
+
+	/**
+	 * Set the page template after Beaver Builder saves a layout.
+	 *
+	 * @since 0.0.1
+	 *
+	 * @param int $post_id Post whose layout was saved.
+	 * @return void
+	 */
+	public function wp_hook_fl_builder_after_save_layout($post_id = 0) {
+		$this->maybe_set_page_template($post_id, true);
+	}
+
+
+
+	/**
+	 * Set the page template when an editor saves a Beaver Builder post.
+	 *
+	 * @since 0.0.1
+	 *
+	 * @param int $post_id Post being saved.
+	 * @return void
+	 */
+	public function wp_hook_save_post($post_id) {
+		if (defined('DOING_AUTOSAVE') && DOING_AUTOSAVE) {
+			return;
+		}
+
+		if (wp_is_post_revision($post_id) || wp_is_post_autosave($post_id)) {
+			return;
+		}
+
+		$this->maybe_set_page_template($post_id, false);
 	}
 
 

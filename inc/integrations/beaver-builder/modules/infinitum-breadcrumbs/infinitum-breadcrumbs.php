@@ -8,6 +8,9 @@
 
 namespace infinitum\inc\integrations\beaver_builder\modules\infinitum_breadcrumbs;
 
+
+defined( 'ABSPATH' ) || exit;
+
 class Infinitum_Breadcrumbs_Module extends \FLBuilderModule {
 	protected readonly \infinitum\inc\Theme $theme;
 
@@ -28,7 +31,9 @@ class Infinitum_Breadcrumbs_Module extends \FLBuilderModule {
 
 
 	public function render() {
-		return $this->theme->breadcrumbs->render_breadcrumbs($this->settings->separator);
+		$separator = isset($this->settings->separator) ? $this->settings->separator : '';
+
+		return $this->theme->breadcrumbs->render_breadcrumbs(sanitize_text_field((string) $separator));
 	}
 
 

@@ -8,6 +8,9 @@
 
 namespace infinitum\inc\integrations;
 
+
+defined( 'ABSPATH' ) || exit;
+
 class Integrations {
 	protected $integrations = array();
 	public readonly string $dir;

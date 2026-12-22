@@ -8,6 +8,9 @@
 
 namespace infinitum\inc\theme\drawers;
 
+
+defined( 'ABSPATH' ) || exit;
+
 class Drawers extends \infinitum\inc\classes\Addon {
     protected $drawer_post_type_slug = 'drawer';
 	protected readonly string $dir;
@@ -154,7 +157,7 @@ class Drawers extends \infinitum\inc\classes\Addon {
 				'parent_item_colon' => ''),
 			'public' => true,
 			'exclude_from_search' => true,
-			'publicly_queryable' => true,
+			'publicly_queryable' => false,
 			'show_ui' => true,
 			'show_in_menu' => 'themes.php',
 			'show_in_nav_menus' => false,
@@ -166,10 +169,28 @@ class Drawers extends \infinitum\inc\classes\Addon {
 			'taxonomies' => array(),
 			'rewrite' => array('slug' => 'drawers', 'with_front' => false),
 			'menu_position' => 1,
-			'has_archive' => true), $this->get_post_type_slug())
+			'has_archive' => false), $this->get_post_type_slug())
 		);
 	}
 	
+
+
+	/**
+	 * Whether a post is a published, public drawer that may be rendered.
+	 *
+	 * @since 0.0.1
+	 *
+	 * @param mixed $post Post object to check.
+	 * @return bool
+	 */
+	protected function is_renderable_drawer_post($post): bool {
+		return is_a($post, '\WP_Post')
+			&& !empty($post->ID)
+			&& $post->post_type === $this->get_post_type_slug()
+			&& $post->post_status === 'publish'
+			&& empty($post->post_password);
+	}
+
 
 
 	public function render_drawer($post_id = 0, $location = '') {
@@ -179,12 +200,18 @@ class Drawers extends \infinitum\inc\classes\Addon {
 
 		$content = ob_get_clean();
 
-		// Check that the post ID is valid and that there is no content
-		if ((empty($post_id) || !is_numeric($post_id)) && empty($content)) return;
+		$post = null;
+		if (!empty($post_id) && is_numeric($post_id)) {
+			$post = get_post($post_id);
+		}
+
+		// Only published, non-password drawer posts can be rendered.
+		if (!$this->is_renderable_drawer_post($post)) {
+			return;
+		}
 
 		// Get the content of the post ID
 		if (empty($content)) {
-			$post = get_post($post_id);
 			$content = get_the_content(null, false, $post);
 		}
 
@@ -255,8 +282,8 @@ class Drawers extends \infinitum\inc\classes\Addon {
 			$data_attributes[] = 'data-scroll-to-view-modal="true"';
 		}
 
-		// Render Drawer if $post is a WP_Post object
-		if (is_a($drawer_post, '\WP_Post') && !empty($drawer_post->ID)) {
+		// Render only a published drawer post. Private, draft, pending, password-protected, and non-drawer posts are skipped.
+		if ($this->is_renderable_drawer_post($drawer_post)) {
 			$content = $this->render_drawer_button_open($drawer_post, $block_attributes);
 			if ($block_attributes['nestCloseButton'] !== true) {
 				$content .= $this->render_drawer_button_close($drawer_post, $block_attributes);
@@ -275,8 +302,8 @@ class Drawers extends \infinitum\inc\classes\Addon {
 		$show_icon = !empty($block_attributes['showIconClose']) ? true : false;
 		$show_label = !empty($block_attributes['labelClose']) ? true : false;
 		$markup_icon__close = ($show_icon || (!$show_icon && !$show_label)) ? '<svg class="wp-block-infinitum-drawer__button-icon wp-block-infinitum-drawer__button-icon--close" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="24" height="24" aria-hidden="true" focusable="false"><path d="M13 11.8l6.1-6.3-1-1-6.1 6.2-6.1-6.2-1 1 6.1 6.3-6.5 6.7 1 1 6.5-6.6 6.5 6.6 1-1z"></path></svg>' : '';
-		$markup_aria_label = $show_label ? '' : ' aria-label="Open ' . $drawer_post->post_title . '"';
-		$markup_label__close = $show_label ? '<span class="wp-block-infinitum-drawer__button-label wp-block-infinitum-drawer__button-label--close has-90-font-size">' . $block_attributes['labelClose'] . '</span>' : '';
+		$markup_aria_label = $show_label ? '' : ' aria-label="Open ' . esc_attr($drawer_post->post_title) . '"';
+		$markup_label__close = $show_label ? '<span class="wp-block-infinitum-drawer__button-label wp-block-infinitum-drawer__button-label--close has-90-font-size">' . esc_html($block_attributes['labelClose']) . '</span>' : '';
 
 		return  '<button class="wp-block-infinitum-drawer__button--close wp-block-infinitum-drawer__button"' . $markup_aria_label . ' data-wp-on--click="actions.close">' . $markup_icon__close . $markup_label__close . '</button>';
 	}
@@ -287,8 +314,8 @@ class Drawers extends \infinitum\inc\classes\Addon {
 		$show_icon = !empty($block_attributes['showIconOpen']) ? true : false;
 		$show_label = !empty($block_attributes['labelOpen']) ? true : false;
 		$markup_icon__open = ($show_icon || (!$show_icon && !$show_label)) ? '<svg class="wp-block-infinitum-drawer__button-icon wp-block-infinitum-drawer__button-icon--open" width="24" height="24" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><rect x="4" y="8" width="16" height="2"></rect><rect x="4" y="14" width="16" height="2"></rect></svg>' : '';
-		$markup_aria_label = $show_label ? '' : ' aria-label="Open ' . $drawer_post->post_title . '"';
-		$markup_label__open = $show_label ? '<span class="wp-block-infinitum-drawer__button-label wp-block-infinitum-drawer__button-label--open has-90-font-size">' . $block_attributes['labelOpen'] . '</span>' : '';
+		$markup_aria_label = $show_label ? '' : ' aria-label="Open ' . esc_attr($drawer_post->post_title) . '"';
+		$markup_label__open = $show_label ? '<span class="wp-block-infinitum-drawer__button-label wp-block-infinitum-drawer__button-label--open has-90-font-size">' . esc_html($block_attributes['labelOpen']) . '</span>' : '';
 
 		return  '<button class="wp-block-infinitum-drawer__button--open wp-block-infinitum-drawer__button"' . $markup_aria_label . ' data-wp-on--click="actions.open">' . $markup_icon__open . $markup_label__open . '</button>';
 	}
@@ -327,7 +354,7 @@ class Drawers extends \infinitum\inc\classes\Addon {
 			}
 		}
 
-		$markup = '<div ' . implode(' ', $normalized_attributes) . ' data-wp-interactive="infinitumDrawer" aria-label="' . $drawer_post->post_title . ' Modal" aria-modal="true" role="dialog">';
+		$markup = '<div ' . implode(' ', $normalized_attributes) . ' data-wp-interactive="infinitumDrawer" aria-label="' . esc_attr($drawer_post->post_title) . ' Modal" aria-modal="true" role="dialog">';
 		if ($block_attributes['nestCloseButton']) {
 			$markup .= '<div class="wp-block-infinitum-drawer__button--close-container wp-block-group">' . $this->render_drawer_button_close($drawer_post, $block_attributes) . '</div>';
 		}

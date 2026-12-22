@@ -8,6 +8,9 @@
 
 namespace infinitum\inc\theme\breadcrumbs;
 
+
+defined( 'ABSPATH' ) || exit;
+
 class Breadcrumbs extends \infinitum\inc\classes\Addon {
 	public readonly array $defaults;
 	public readonly string $dir;
@@ -65,10 +68,13 @@ class Breadcrumbs extends \infinitum\inc\classes\Addon {
 		$output_ancestor_node = array();
 		$output_current_node = array();
 		$output_schema = '';
-		$output_schema_nodes = array(array('id' => esc_url(home_url('/')), 'name' => 'Home'));
+		$output_schema_nodes = array(array('id' => home_url('/'), 'name' => 'Home'));
 		$output_schema_nodes_count = 0;
-		$separator = empty($separator) ? $this->defaults['separator'] : $separator;
-		$separator = ' ' . str_replace(' ', '', $separator) . ' ';
+		$separator = empty($separator) ? $this->defaults['separator'] : (string) $separator;
+		$separator = sanitize_text_field($separator);
+		$separator = html_entity_decode($separator, ENT_QUOTES, 'UTF-8');
+		$separator = str_replace(' ', '', $separator);
+		$separator = ' ' . esc_html($separator) . ' ';
 
 		// Shared nodes
 		if (!empty($post_type_object) && $post_type_object->has_archive === true) {
@@ -156,7 +162,11 @@ class Breadcrumbs extends \infinitum\inc\classes\Addon {
 			}
 		} else if (is_search()) {
 			// Schema
-			$output_schema_nodes[] = array('id' => home_url(add_query_arg(array(),$wp->request) . '?s=' . get_search_query()), 'name' => 'Search Results');
+			$search_term = get_query_var('s');
+			if (!is_string($search_term)) {
+				$search_term = '';
+			}
+			$output_schema_nodes[] = array('id' => home_url(add_query_arg(array(), $wp->request) . '?s=' . rawurlencode($search_term)), 'name' => 'Search Results');
 		} else if (is_404()) {
 			$output_schema_nodes[] = array('id' => '', 'name' => 'Not Found');
 		} else if (isset($_GET['paged']) && !empty($_GET['paged'])) {
@@ -176,31 +186,27 @@ class Breadcrumbs extends \infinitum\inc\classes\Addon {
 			$output_schema_nodes = apply_filters('infinitum_render_breadcrumbs_schema_nodes', $output_schema_nodes);
 
 			$output_schema_nodes_count = count($output_schema_nodes);
-
-			$output_schema .= '<script type="application/ld+json">' . PHP_EOL;
-			$output_schema .= '{' . PHP_EOL;
-			$output_schema .= "\t" . '"@context": "https://schema.org",' . PHP_EOL;
-			$output_schema .= "\t" . '"@type": "BreadcrumbList",' . PHP_EOL;
-			$output_schema .= "\t" . '"itemListElement": [' . PHP_EOL;
+			$schema_list_items = array();
 
 			foreach ($output_schema_nodes as $key => $node) {
-				if (empty($node['id']) || $key === $output_schema_nodes_count - 1) {
-					$node_markup = '<span>' . $node['name'] . '</span>';
-				} else {
-					$node_markup = '<a href="' . $node['id'] . '" title="' . $node['id'] . '">' . $node['name'] . '</a>';
-					$output_schema .= "\t" . '{' . PHP_EOL;
-					$output_schema .= "\t\t" . '"@type": "ListItem",' . PHP_EOL;
-					$output_schema .= "\t\t" . '"position": ' . ($key + 1) . ',' . PHP_EOL;
-					$output_schema .= "\t\t" . '"item":' . PHP_EOL;
-					$output_schema .= "\t\t" . '{' . PHP_EOL;
-					$output_schema .= "\t\t\t" . '"@id": "' . $node['id'] . '",' . PHP_EOL;
-					$output_schema .= "\t\t\t" . '"name": "' . $node['name'] . '"' . PHP_EOL;
-					$output_schema .= "\t\t" . '}' . PHP_EOL;
+				$node_name = (isset($node['name']) && is_scalar($node['name'])) ? (string) $node['name'] : '';
+				$node_id = (isset($node['id']) && is_scalar($node['id'])) ? (string) $node['id'] : '';
+				$is_current = ($key === $output_schema_nodes_count - 1);
 
-					if ($key + 2 < $output_schema_nodes_count) {
-						$output_schema .= "\t" . '},' . PHP_EOL;
-					} else {
-						$output_schema .= "\t" . '}' . PHP_EOL;
+				if ($node_id === '' || $is_current) {
+					$node_markup = '<span>' . esc_html($node_name) . '</span>';
+				} else {
+					$node_markup = '<a href="' . esc_url($node_id) . '" title="' . esc_attr($node_id) . '">' . esc_html($node_name) . '</a>';
+					$schema_id = esc_url_raw($node_id);
+					if ($schema_id !== '') {
+						$schema_list_items[] = array(
+							'@type' => 'ListItem',
+							'position' => $key + 1,
+							'item' => array(
+								'@id' => $schema_id,
+								'name' => $node_name
+							)
+						);
 					}
 				}
 
@@ -210,11 +216,19 @@ class Breadcrumbs extends \infinitum\inc\classes\Addon {
 				if ($key === $output_schema_nodes_count - 1) $output_current_node[] = $node_markup;
 			}
 
-			$output_schema .= ']}' . PHP_EOL;
-			$output_schema .= '</script>';
-
 			// Output no schema if there are no items to populate the itemListElement (likely this is the homepage)
-			if ($output_schema_nodes_count === 1) $output_schema = '';
+			if ($output_schema_nodes_count !== 1) {
+				$schema = array(
+					'@context' => 'https://schema.org',
+					'@type' => 'BreadcrumbList',
+					'itemListElement' => $schema_list_items
+				);
+				$schema_json = wp_json_encode($schema, JSON_HEX_TAG | JSON_HEX_AMP | JSON_UNESCAPED_SLASHES);
+
+				if (is_string($schema_json)) {
+					$output_schema = '<script type="application/ld+json">' . $schema_json . '</script>';
+				}
+			}
 
 			$output .= $output_schema;
 		}
