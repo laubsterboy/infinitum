@@ -16,10 +16,12 @@ A clean and elegant starter theme, or framework, used to build beautiful website
 
 == Changelog ==
 
-= 1.10.0 - 2026-12-12 =
+= 1.10.0 - 2026-12-22 =
 * Added: Reusable Product Manager client updater for theme and plugin updates, wired into Infinitum and idle until an update server URL is configured. Update URI keeps WordPress.org from owning the theme slug, and downloads refresh a short-lived package URL before install.
 * Updated: The updater core is product-agnostic. Infinitum's settings live in inc/updater-config.php so several themes and plugins can load the same classes on one site.
 * Removed: Legacy Easy Digital Downloads theme updater
+* Fixed: Multiple security related issues to further harden the theme
+* Fixed: Drawer modal JS to properly handle content link clicks that contain hash values to properly close the modal when clicked.
 
 = 1.9.0 - 2026-04-17 =
 * Updated: Theme class to switch from pattern based analytics snippets to a Settings > Analytics page to control access and not clutter patterns
