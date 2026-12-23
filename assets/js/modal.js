@@ -113,12 +113,7 @@ class InfinitumModal {
 
 		document.removeEventListener('keydown', this.keyboardDownListenerProxy);
 		document.removeEventListener('keyup', this.keyboardUpListenerProxy);
-
-		var modalLinks = this.modalElement.querySelectorAll('a[href]');
-
-		modalLinks.forEach((link) => {
-			link.removeEventListener('click', this.linkClickListenerProxy);
-		});
+		this.modalElement.removeEventListener('click', this.linkClickListenerProxy);
 
 		var visibleElements = this.getVisibleElements();
 
@@ -274,20 +269,114 @@ class InfinitumModal {
 
 
 
+	getPathnameWithoutTrailingSlash(pathname) {
+		if (pathname.length > 1 && pathname.charAt(pathname.length - 1) === '/') {
+			return pathname.slice(0, -1);
+		}
+
+		return pathname;
+	}
+
+
+
 	linkClickListener(event) {
-		var href = event.target.href;
+		var currentUrl;
+		var href;
+		var link;
+		var linkUrl;
+		var sameHash;
+		var target;
 
-		if (href.indexOf('#') !== -1) {
-			var hrefParts = href.split('#');
-			var windowHref = window.location.href;
+		if (event.defaultPrevented === true) {
+			return;
+		}
 
-			if (windowHref.indexOf('#') !== -1) {
-				windowHref = windowHref.split('#')[0];
-			}
+		if (event.button !== 0 || event.metaKey === true || event.ctrlKey === true || event.shiftKey === true || event.altKey === true) {
+			return;
+		}
 
-			if (hrefParts[0] == windowHref) {
-				this.close();
-			}
+		target = event.target;
+
+		if (!(target instanceof Element)) {
+			return;
+		}
+
+		link = target.closest('a[href]');
+
+		if (!(link instanceof Element) || this.modalElement.contains(link) !== true) {
+			return;
+		}
+
+		if (link.target !== '' && link.target !== '_self') {
+			return;
+		}
+
+		if (link.hasAttribute('download') === true) {
+			return;
+		}
+
+		href = link.getAttribute('href');
+
+		if (typeof href !== 'string' || href === '') {
+			return;
+		}
+
+		try {
+			linkUrl = new URL(href, window.location.href);
+			currentUrl = new URL(window.location.href);
+		} catch (error) {
+			return;
+		}
+
+		if (linkUrl.hash === '' || linkUrl.hash === '#') {
+			return;
+		}
+
+		if (linkUrl.origin !== currentUrl.origin) {
+			return;
+		}
+
+		if (this.getPathnameWithoutTrailingSlash(linkUrl.pathname) !== this.getPathnameWithoutTrailingSlash(currentUrl.pathname)) {
+			return;
+		}
+
+		if (linkUrl.search !== currentUrl.search) {
+			return;
+		}
+
+		sameHash = linkUrl.hash === currentUrl.hash;
+
+		this.close();
+
+		if (sameHash === true) {
+			this.scrollToHashTarget(linkUrl.hash);
+		}
+	}
+
+
+
+	scrollToHashTarget(hash) {
+		var hashTarget;
+		var hashValue;
+
+		if (typeof hash !== 'string' || hash === '' || hash === '#') {
+			return;
+		}
+
+		try {
+			hashValue = decodeURIComponent(hash.slice(1));
+		} catch (error) {
+			hashValue = hash.slice(1);
+		}
+
+		hashTarget = document.getElementById(hashValue);
+
+		if (!(hashTarget instanceof Element) && typeof CSS !== 'undefined' && typeof CSS.escape === 'function') {
+			hashTarget = document.querySelector('[name="' + CSS.escape(hashValue) + '"]');
+		}
+
+		if (hashTarget instanceof Element) {
+			hashTarget.scrollIntoView();
 		}
 	}
 
@@ -318,6 +407,8 @@ class InfinitumModal {
 
 		document.addEventListener('keydown', this.keyboardDownListenerProxy);
 		document.addEventListener('keyup', this.keyboardUpListenerProxy);
+		this.modalElement.removeEventListener('click', this.linkClickListenerProxy);
+		this.modalElement.addEventListener('click', this.linkClickListenerProxy);
 
 		// Change the class to open the modal, and also trigger any possible animations or transitions
 		this.modalElement.classList.add('is-infinitum-modal-open');
@@ -342,12 +433,6 @@ class InfinitumModal {
 
 		// Wait on animations to complete since elements inside are not considered "visible" under certain circumstances
 		Promise.all(this.modalElement.getAnimations({subtree: true}).map((animation) => animation.finished)).then(() => {
-			var modalLinks = this.modalElement.querySelectorAll('a[href]');
-
-			modalLinks.forEach((link) => {
-				link.addEventListener('click', this.linkClickListenerProxy);
-			});
-
 			var visibleElements = this.getVisibleElements();
 
 			if (visibleElements.length > 0) {
