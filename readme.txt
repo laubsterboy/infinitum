@@ -2,7 +2,7 @@
 Contributors: laubsterboy
 Requires at least: 6.6
 Requires PHP: 8.1
-Stable tag: 1.10.0
+Stable tag: 1.10.1
 License: GPLv2 or later
 License URI: http://www.gnu.org/licenses/gpl-3.0.html
 
@@ -15,6 +15,9 @@ A clean and elegant starter theme, or framework, used to build beautiful website
 
 
 == Changelog ==
+
+= 1.10.1 - 2026-12-26 =
+* Updated: the updater url, Update URI, and Theme URI
 
 = 1.10.0 - 2026-12-22 =
 * Added: Reusable Product Manager client updater for theme and plugin updates, wired into Infinitum and idle until an update server URL is configured. Update URI keeps WordPress.org from owning the theme slug, and downloads refresh a short-lived package URL before install.
