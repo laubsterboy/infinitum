@@ -79,7 +79,7 @@ class Theme_Integration_Test extends TestCase {
 
 		$this->assertSame( 'theme', $config['type'] );
 		$this->assertSame( 'infinitum', $config['slug'] );
-		$this->assertSame( 'https://store.johnrussell.dev/wp-json/product-manager/v1', $config['server_url'] );
+		$this->assertSame( 'https://johnrussell.dev/wp-json/product-manager/v1', $config['server_url'] );
 		$this->assertSame( 'infinitum', $config['text_domain'] );
 		$this->assertSame( 'infinitum_updater', $config['hook_prefix'] );
 		$this->assertSame( 'Infinitum', $config['name'] );
@@ -141,11 +141,11 @@ class Theme_Integration_Test extends TestCase {
 	public function test_style_css_update_uri_matches_the_store_host() {
 		$style = file_get_contents( $this->theme_root() . '/style.css' );
 		$this->assertIsString( $style );
-		$this->assertMatchesRegularExpression( '/^Update URI:\s*https:\/\/store\.johnrussell\.dev\/\s*$/m', $style );
+		$this->assertMatchesRegularExpression( '/^Update URI:\s*https:\/\/johnrussell\.dev\/\s*$/m', $style );
 
 		$config = $this->infinitum_config();
-		$this->assertSame( 'store.johnrussell.dev', wp_parse_url( $config['server_url'], PHP_URL_HOST ) );
-		$this->assertSame( 'store.johnrussell.dev', wp_parse_url( 'https://store.johnrussell.dev/', PHP_URL_HOST ) );
+		$this->assertSame( 'johnrussell.dev', wp_parse_url( $config['server_url'], PHP_URL_HOST ) );
+		$this->assertSame( 'johnrussell.dev', wp_parse_url( 'https://johnrussell.dev/', PHP_URL_HOST ) );
 	}
 
 	/**
@@ -304,7 +304,7 @@ if ( empty( \$state['products'] ) || empty( \$state['updaters'] ) ) {
 	exit( 1 );
 }
 \$hooks = array_column( \$GLOBALS['infinitum_test_hooks'], 1 );
-if ( ! in_array( 'update_themes_store.johnrussell.dev', \$hooks, true ) ) {
+if ( ! in_array( 'update_themes_johnrussell.dev', \$hooks, true ) ) {
 	fwrite( STDERR, "store update hook missing\\n" );
 	exit( 1 );
 }

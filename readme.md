@@ -7,13 +7,13 @@ Tagged releases are built with `wp-build-release` from [laubsterboy/wp-release-t
 ## Updates
 Infinitum checks for theme updates through [laubsterboy/wordpress-product-updater](https://github.com/laubsterboy/wordpress-product-updater) (`v1.0.0`). The drop-in is not committed. `wp-build-release` injects the pinned tag into `inc/updater/` when it builds the store zip. Infinitum's constants and filters live in `inc/updater-config.php`, outside that directory, so `wp-sync-updater` can replace `inc/updater/` without touching theme settings.
 
-The default server is `https://store.johnrussell.dev/wp-json/product-manager/v1`. Override it in `wp-config.php`:
+The default server is `https://johnrussell.dev/wp-json/product-manager/v1`. Override it in `wp-config.php`:
 
 ```php
 define( 'INFINITUM_UPDATE_SERVER_URL', 'https://store.example.com/wp-json/product-manager/v1' );
 ```
 
-The same filter is `infinitum_update_server_url`. Return an empty string from the constant or the filter to disable checks. The server host must match the `Update URI` in `style.css` (`https://store.johnrussell.dev/`) so WordPress routes the theme through that store and Infinitum is left out of requests to WordPress.org. Updates stay off until a license is saved under Appearance → Infinitum Updates. The key is sent only in the JSON body of the license and update requests. `INFINITUM_UPDATE_LICENSE_KEY` or the `infinitum_update_license_key` filter can replace that saved key.
+The same filter is `infinitum_update_server_url`. Return an empty string from the constant or the filter to disable checks. The server host must match the `Update URI` in `style.css` (`https://johnrussell.dev/`) so WordPress routes the theme through that store and Infinitum is left out of requests to WordPress.org. Updates stay off until a license is saved under Appearance → Infinitum Updates. The key is sent only in the JSON body of the license and update requests. `INFINITUM_UPDATE_LICENSE_KEY` or the `infinitum_update_license_key` filter can replace that saved key.
 
 `functions.php` loads `inc/updater/bootstrap.php` with `require` when that file exists, then registers the array returned by `inc/updater-config.php`. A checkout without the drop-in still boots; updates stay off until the updater is synced or installed from a release zip.
 
