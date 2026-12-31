@@ -2,7 +2,7 @@
 Contributors: laubsterboy
 Requires at least: 6.6
 Requires PHP: 8.1
-Stable tag: 1.10.1
+Stable tag: 1.10.2
 License: GPLv2 or later
 License URI: http://www.gnu.org/licenses/gpl-3.0.html
 
@@ -15,6 +15,9 @@ A clean and elegant starter theme, or framework, used to build beautiful website
 
 
 == Changelog ==
+
+= 1.10.2 - 2026-12-31 =
+* Updated: wordpress-product-updater version from 1.0.0 to 1.1.0
 
 = 1.10.1 - 2026-12-26 =
 * Updated: the updater url, Update URI, and Theme URI
